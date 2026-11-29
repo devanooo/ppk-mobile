@@ -19,7 +19,7 @@ export default function DetailIzinAsistenScreen() {
     praktikanId?: string;
   }>();
 
-  const asistenId = user?.peran === 'asisten' ? user.id : undefined;
+  const asistenId = user?.peran === 'asprak' ? user.id : undefined;
   const { izin, status, pesanGalat } = useIzinSesi(db, sesiId, praktikanId);
   const { sesi } = useSesiAsisten(db, asistenId);
   const [sedangPutuskan, setSedangPutuskan] = useState(false);
@@ -35,7 +35,7 @@ export default function DetailIzinAsistenScreen() {
   // Firestore tidak dipanggil langsung dari route (AC US-04 nomor 5).
   const profilAktif = useProfilPraktikan(db, praktikanId ?? izin?.praktikanId);
 
-  if (!user || user.peran !== 'asisten') {
+  if (!user || user.peran !== 'asprak') {
     return null;
   }
 

@@ -24,7 +24,7 @@ export default function KelolaPesertaRoute() {
   const [banner, setBanner] = useState<UmpanBalik | null>(null);
   const [menghapusId, setMenghapusId] = useState<string | null>(null);
 
-  const asistenId = user?.peran === 'asisten' ? user.id : undefined;
+  const asistenId = user?.peran === 'asprak' ? user.id : undefined;
   const hasilKelas = useKelasAsisten(db, asistenId);
   const hasilPraktikan = usePraktikan(db);
 

@@ -1,7 +1,7 @@
 
 import type { Timestamp } from 'firebase/firestore';
 
-export type PeranFirestore = 'praktikan' | 'asisten';
+export type PeranFirestore = 'praktikan' | 'asprak' | 'aslab';
 
 export type StatusSesiFirestore =
   | 'belum-dibuka'

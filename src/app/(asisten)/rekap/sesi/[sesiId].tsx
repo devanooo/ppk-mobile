@@ -38,7 +38,7 @@ export default function RekapSesiScreen() {
   const { sesiId } = useLocalSearchParams<{ sesiId: string }>();
   const { user } = useSession();
   const theme = useTheme();
-  const asistenId = user?.peran === 'asisten' ? user.id : undefined;
+  const asistenId = user?.peran === 'asprak' ? user.id : undefined;
 
   const { sesi, status, pesanGalat } = useSesiAsisten(db, asistenId);
   const terpilih = sesi.find((item) => item.id === sesiId);

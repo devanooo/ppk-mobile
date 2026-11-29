@@ -43,7 +43,7 @@ export default function DetailSesiAsistenScreen() {
 
   const hasilSesi = useSesiAsisten(
     db,
-    user?.peran === 'asisten' ? user.id : undefined,
+    user?.peran === 'asprak' ? user.id : undefined,
   );
 
   const sesi = hasilSesi.sesi.find(
@@ -135,7 +135,7 @@ export default function DetailSesiAsistenScreen() {
     }
   }
 
-  if (!user || user.peran !== 'asisten') {
+  if (!user || user.peran !== 'asprak') {
     return (
       <HalamanKosong
         judul="Akun asisten belum aktif"

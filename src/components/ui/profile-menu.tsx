@@ -11,7 +11,8 @@ const DURASI = 150;
 
 const LABEL_PERAN: Record<Peran, string> = {
   praktikan: 'Praktikan',
-  asisten: 'Asisten',
+  asprak: 'Asprak',
+  aslab: 'Aslab',
 };
 
 type ProfileMenuProps = {

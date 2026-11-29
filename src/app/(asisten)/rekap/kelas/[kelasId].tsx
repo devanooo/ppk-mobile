@@ -25,7 +25,7 @@ export default function RekapKelasScreen() {
 
   const { sesi, status, pesanGalat } = useSesiAsisten(
     db,
-    user?.peran === 'asisten' ? user.id : undefined,
+    user?.peran === 'asprak' ? user.id : undefined,
   );
 
   const daftar = useMemo(

@@ -1,10 +1,9 @@
-
 import {
   createUserWithEmailAndPassword,
-  signInWithEmailAndPassword,
-  signOut,
   deleteUser,
   onAuthStateChanged,
+  signInWithEmailAndPassword,
+  signOut,
   type User as FirebaseUser,
 } from 'firebase/auth';
 
@@ -19,7 +18,7 @@ import { auth, db } from '@/lib/firebase';
 import { userConverter } from '@/lib/konversi';
 import { validasiNim } from '@/lib/validasi';
 
-import type { User, Peran } from '@/types';
+import type { User } from '@/types';
 import type { UserFirestore } from '@/types/firestore';
 
 export type HasilAuth =
@@ -35,7 +34,7 @@ export type InputDaftarAkun = {
   nomorInduk: string;
   email: string;
   password: string;
-  peran: Peran;
+  peran: 'praktikan';
 };
 
 // ========================================
@@ -128,7 +127,7 @@ export async function ambilProfil(
 
 /**
  * Registrasi akun praktikan.
- * Akun asisten dibuat melalui proses administrasi,
+ * Akun Asprak dan Aslab dibuat melalui proses administrasi,
  * bukan registrasi publik.
  */
 export async function daftarAkun(
@@ -145,14 +144,7 @@ export async function daftarAkun(
     };
   }
 
-  if (!['praktikan', 'asisten'].includes(input.peran)) {
-    return {
-      ok: false,
-      pesan: 'Silakan pilih peran akun.',
-    };
-  }
-
-  const cekNomorInduk = validasiNim(nomorInduk, input.peran);
+  const cekNomorInduk = validasiNim(nomorInduk);
   if (!cekNomorInduk.ok) {
     return { ok: false, pesan: cekNomorInduk.pesan };
   }

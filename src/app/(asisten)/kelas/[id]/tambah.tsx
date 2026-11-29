@@ -21,7 +21,7 @@ export default function TambahSesiRoute() {
   const { user } = useSession();
 
   const asistenId =
-    user?.peran === 'asisten' ? user.id : undefined;
+    user?.peran === 'asprak' ? user.id : undefined;
 
   const hasilKelas = useKelasAsisten(db, asistenId);
   const kelas = hasilKelas.kelas.find((item) => item.id === kelasId);

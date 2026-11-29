@@ -14,7 +14,7 @@ import { useSession } from '@/store/session-store';
 export default function RekapIndexScreen() {
   const { user } = useSession();
   const ruangBawah = useRuangBawahKonten();
-  const asistenId = user?.peran === 'asisten' ? user.id : undefined;
+  const asistenId = user?.peran === 'asprak' ? user.id : undefined;
 
   const { kelas, status, pesanGalat } = useKelasAsisten(db, asistenId);
   const { sesi } = useSesiAsisten(db, asistenId);
@@ -43,7 +43,7 @@ export default function RekapIndexScreen() {
           showsVerticalScrollIndicator={false}
           ListHeaderComponent={
             <View className="pt-three">
-              <AppHeader aksi={<MenuProfilAsisten />} peran="asisten" />
+              <AppHeader aksi={<MenuProfilAsisten />} peran="asprak" />
 
               <Text
                 accessibilityRole="header"

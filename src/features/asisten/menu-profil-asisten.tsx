@@ -11,7 +11,7 @@ export function MenuProfilAsisten() {
   const router = useRouter();
   const [lembarTerbuka, setLembarTerbuka] = useState(false);
 
-  if (!user || user.peran !== 'asisten') {
+  if (!user || user.peran !== 'asprak') {
     return null;
   }
 

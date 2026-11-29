@@ -11,7 +11,7 @@ export default function JadwalAsistenRoute() {
 
   const hasil = useSesiAsisten(
     db,
-    user?.peran === 'asisten' ? user.id : undefined,
+    user?.peran === 'asprak' ? user.id : undefined,
   );
 
   return (
@@ -23,7 +23,7 @@ export default function JadwalAsistenRoute() {
         })
       }
       pesanGalat={hasil.pesanGalat}
-      profil={user?.peran === 'asisten' ? <MenuProfilAsisten /> : null}
+      profil={user?.peran === 'asprak' ? <MenuProfilAsisten /> : null}
       sesi={hasil.sesi}
       status={hasil.status}
     />

@@ -30,7 +30,7 @@ export default function EditSesiRoute() {
   const { user } = useSession();
 
   const asistenId =
-    user?.peran === 'asisten' ? user.id : undefined;
+    user?.peran === 'asprak' ? user.id : undefined;
 
   const hasilKelas = useKelasAsisten(db, asistenId);
   const hasilSesi = useSesiAsisten(db, asistenId);

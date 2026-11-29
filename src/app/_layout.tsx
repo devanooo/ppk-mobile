@@ -56,7 +56,7 @@ function NavigasiAkar() {
         <Stack.Screen name="(praktikan)" />
       </Stack.Protected>
 
-      <Stack.Protected guard={user?.peran === 'asisten'} redirectTo={beranda}>
+      <Stack.Protected guard={user?.peran === 'asprak'} redirectTo={beranda}>
         <Stack.Screen name="(asisten)" />
       </Stack.Protected>
     </Stack>
