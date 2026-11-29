@@ -25,7 +25,7 @@ export default function EditKelasRoute() {
   const [banner, setBanner] = useState<UmpanBalik | null>(null);
   const [menyimpan, setMenyimpan] = useState(false);
 
-  const asistenId = user?.peran === 'asisten' ? user.id : undefined;
+  const asistenId = user?.peran === 'asprak' ? user.id : undefined;
   const hasilKelas = useKelasAsisten(db, asistenId);
   const kelas = hasilKelas.kelas.find((item) => item.id === kelasId);
 

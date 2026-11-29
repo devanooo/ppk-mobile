@@ -34,8 +34,8 @@ const PESAN = {
 };
 
 /** Kontrak PEMBAGIAN-TUGAS bagian 4: ganti peran demo menukar akun antara dua peran. */
-const PERAN_LAWAN: Record<Peran, string> = {
-  asisten: 'mhs-1',
+const PERAN_LAWAN: Partial<Record<Peran, string>> = {
+  asprak: 'mhs-1',
   praktikan: 'asisten-1',
 };
 

@@ -5,7 +5,8 @@ import type { Peran } from '@/types';
 
 const LABEL_PERAN: Record<Peran, string> = {
   praktikan: 'Praktikan',
-  asisten: 'Asisten',
+  asprak: 'Asprak',
+  aslab: 'Aslab',
 };
 
 type AppHeaderProps = {

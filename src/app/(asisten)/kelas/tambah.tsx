@@ -20,7 +20,7 @@ export default function TambahKelasRoute() {
   const [banner, setBanner] = useState<UmpanBalik | null>(null);
   const [menyimpan, setMenyimpan] = useState(false);
 
-  const asistenId = user?.peran === 'asisten' ? user.id : undefined;
+  const asistenId = user?.peran === 'asprak' ? user.id : undefined;
   const opsiLab = LABORATORY_OPTIONS.find(
     (opsi) => String(opsi.id) === labTerpilih?.id,
   );

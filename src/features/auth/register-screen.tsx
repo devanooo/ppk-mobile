@@ -1,4 +1,3 @@
-
 import { SymbolView } from 'expo-symbols';
 import { useRef, useState, type ComponentRef } from 'react';
 import {
@@ -15,7 +14,6 @@ import { AppButton, Banner, Screen, TextField } from '@/components/ui';
 import { Colors, MaxContentWidth } from '@/constants/theme';
 import { validasiNim } from '@/lib/validasi';
 import { useSession } from '@/store/session-store';
-import type { Peran } from '@/types';
 
 const WARNA_NAVY = Colors.light.loginInk;
 
@@ -26,19 +24,6 @@ const BAYANGAN_LEMBUT: ViewStyle = {
   shadowRadius: 8,
   elevation: 2,
 };
-
-const PILIHAN_PERAN: { nilai: Peran; judul: string; deskripsi: string }[] = [
-  {
-    nilai: 'praktikan',
-    judul: 'Praktikan',
-    deskripsi: 'Mengikuti kegiatan praktikum.',
-  },
-  {
-    nilai: 'asisten',
-    judul: 'Asisten',
-    deskripsi: 'Mengelola kegiatan praktikum.',
-  },
-];
 
 type RegisterScreenProps = {
   onBerhasil: () => void;
@@ -62,7 +47,6 @@ export function RegisterScreen({
 
   const [nama, setNama] = useState('');
   const [nomorInduk, setNomorInduk] = useState('');
-  const [peran, setPeran] = useState<Peran>('praktikan');
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -87,7 +71,7 @@ export function RegisterScreen({
       errorBaru.nama = 'Nama lengkap wajib diisi.';
     }
 
-    const cekNomorInduk = validasiNim(nomorInduk, peran);
+    const cekNomorInduk = validasiNim(nomorInduk);
     if (!cekNomorInduk.ok) {
       errorBaru.nomorInduk = cekNomorInduk.pesan;
     }
@@ -138,11 +122,6 @@ export function RegisterScreen({
     setPesanGagal(null);
   }
 
-  function ubahPeran(nilai: Peran) {
-    setPeran(nilai);
-    setPesanGagal(null);
-  }
-
   function ubahEmail(nilai: string) {
     setEmail(nilai);
     setErrors((sebelumnya) => ({
@@ -183,7 +162,7 @@ export function RegisterScreen({
         nomorInduk,
         email: email.trim().toLowerCase(),
         password,
-        peran,
+        peran: 'praktikan',
       });
 
       if (!hasil.ok) {
@@ -246,42 +225,8 @@ export function RegisterScreen({
               </Text>
 
               <Text className="mt-two text-authBody text-loginMuted">
-                Daftarkan akun untuk menggunakan PraktikumKU sebagai praktikan atau asisten.
+                Daftarkan akun untuk menggunakan PraktikumKU sebagai praktikan.
               </Text>
-            </View>
-
-            <View className="mt-five gap-two">
-              <Text className="text-caption font-semibold text-loginInk">
-                Daftar sebagai
-              </Text>
-
-              <View accessibilityRole="radiogroup" className="flex-row gap-three">
-                {PILIHAN_PERAN.map((pilihan) => {
-                  const aktif = peran === pilihan.nilai;
-
-                  return (
-                    <Pressable
-                      key={pilihan.nilai}
-                      accessibilityLabel={`Pilih peran ${pilihan.judul}`}
-                      accessibilityRole="radio"
-                      accessibilityState={{ checked: aktif }}
-                      onPress={() => ubahPeran(pilihan.nilai)}
-                      className={`min-h-authChoice flex-1 justify-center rounded-authCard border p-three active:opacity-80 ${
-                        aktif
-                          ? 'border-loginInk bg-loginField'
-                          : 'border-loginMuted/30 bg-loginBackground'
-                      }`}
-                    >
-                      <Text className="text-body font-semibold text-loginInk">
-                        {pilihan.judul}
-                      </Text>
-                      <Text className="mt-one text-caption text-loginMuted">
-                        {pilihan.deskripsi}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
             </View>
 
             <View className="mt-five gap-three">

@@ -15,7 +15,7 @@ export default function KelasAsistenRoute() {
   const [bannerLokal, setBanner] = useState<UmpanBalik | null>(null);
   const [menghapus, setMenghapus] = useState(false);
 
-  const asistenId = user?.peran === 'asisten' ? user.id : undefined;
+  const asistenId = user?.peran === 'asprak' ? user.id : undefined;
   const hasil = useKelasAsisten(db, asistenId);
   const namaAsisten = user?.nama?.trim() || 'Asisten';
 

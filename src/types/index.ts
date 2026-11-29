@@ -1,4 +1,4 @@
-export type Peran = 'praktikan' | 'asisten';
+export type Peran = 'praktikan' | 'asprak' | 'aslab';
 
 export type StatusSesi = 'belum-dibuka' | 'dibuka' | 'ditutup';
 

@@ -16,7 +16,7 @@ export const KATEGORI_TANPA = 'tanpa-kategori';
 export default function IzinAsistenScreen() {
   const { user } = useSession();
   const router = useRouter();
-  const asistenId = user?.peran === 'asisten' ? user.id : undefined;
+  const asistenId = user?.peran === 'asprak' ? user.id : undefined;
 
   const [filter, setFilter] = useState<StatusIzin | 'semua'>('semua');
   const [filterKategori, setFilterKategori] = useState('semua');
@@ -90,7 +90,7 @@ export default function IzinAsistenScreen() {
     };
   }, [idPraktikan]);
 
-  if (!user || user.peran !== 'asisten') {
+  if (!user || user.peran !== 'asprak') {
     return null;
   }
 

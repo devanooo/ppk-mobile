@@ -82,7 +82,7 @@ export function DaftarIzinAsisten({
         showsVerticalScrollIndicator={false}
       >
         <View className="w-full self-center px-three" style={{ maxWidth: MaxContentWidth }}>
-          <AppHeader aksi={profil} className="pt-three" peran="asisten" />
+          <AppHeader aksi={profil} className="pt-three" peran="asprak" />
 
           <View className="mt-four">
             <Text accessibilityRole="header" className="text-title font-bold text-text">
