@@ -19,6 +19,8 @@ import {
 } from 'firebase/firestore';
 
 import { auth } from './firebase';
+import { sahkanEvent } from './notifikasi-aturan';
+import type { EventNotifikasi } from './notifikasi-aturan';
 
 const SALURAN_ANDROID = 'praktikum';
 const KOLEKSI_TOKEN = 'tokenPerangkat';
@@ -31,18 +33,11 @@ export type TokenPerangkat = {
   platform: PlatformPerangkat;
 };
 
-export type TipeEventNotifikasi =
-  | 'sesi-dibuka'
-  | 'jadwal-berubah'
-  | 'izin-diajukan'
-  | 'izin-disetujui'
-  | 'izin-ditolak';
-
-export type EventNotifikasi = {
-  tipe: TipeEventNotifikasi;
-  sesiId: string;
-  praktikanId?: string;
-};
+export { TIPE_EVENT_NOTIFIKASI, butuhTagihan, sahkanEvent } from './notifikasi-aturan';
+export type {
+  EventNotifikasi,
+  TipeEventNotifikasi,
+} from './notifikasi-aturan';
 
 /** Dipasang sekali saat aplikasi dimulai agar notifikasi tampil di foreground. */
 export function pasangHandlerNotifikasi(): void {
@@ -150,6 +145,7 @@ export async function kirimEventNotifikasi(
   event: EventNotifikasi,
 ): Promise<boolean> {
   if (!URL_ENDPOINT) return false;
+  if (!sahkanEvent(event).ok) return false;
 
   const pengguna = auth.currentUser;
   if (!pengguna) return false;
