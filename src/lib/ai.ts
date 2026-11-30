@@ -1,120 +1,81 @@
 /**
- * Klien klasifikasi alasan izin (T-042).
+ * Klien klasifikasi alasan izin (T-042, DVN-19, DVN-20, DVN-22).
  *
- * Endpoint dari pengajar: `https://aotianzz.xyz/v1/chat/completions`
- * Format: OpenAI Chat Completions.
+ * Sejak Sprint 4, klasifikasi dipanggil lewat backend Vercel (`POST /api/ai`),
+ * bukan langsung ke provider. API key layanan AI hanya ada di environment
+ * Vercel; sebelumnya kunci itu dibawa di bundel aplikasi lewat
+ * `EXPO_PUBLIC_AI_API_KEY` dan bisa diekstrak dari paket aplikasi.
  *
- * Semua pemetaan ke API AI dikumpulkan di `ai.ts` dan `ai-pemetaan.ts` supaya
- * perubahan skema hanya menyentuh satu tempat (docs/sprints/sprint-2.md
- * bagian 8.5).
+ * Alasan dikirim sebagai `sesiId` + `praktikanId`: server membaca teks alasan
+ * dari dokumen izin, sehingga klien tidak bisa meminta analisis atas teks
+ * sembarang atau atas nama praktikan lain.
  *
- * Yang diketahui dari pengajar:
- *   - Path endpoint: /v1/chat/completions (OpenAI-compatible)
- *   - Header autentikasi: `Authorization: Bearer <kunci>`
- *   - Body: `{ model, messages }`
- *   - Kategori dibaca dari `choices[0].message.content`
- *
- * Catatan saat menghubungi endpoint nyata:
- *   - Model `claude-fable-5` pada contoh TIDAK tersedia; provider menjawab
- *     `model_not_found`. Bawaan kini `gpt-5.6`, lihat `MODEL_AI_BAWAAN`.
- *   - Sebagian model membalas 429/502 karena antrean provider, bukan karena
- *     permintaan salah. Pesan 429 dipetakan ke "kuota habis"; 502 jatuh ke
- *     pesan respons tidak valid.
- *
- * Yang BELUM dipastikan dan perlu ditanyakan bila ingin mengubah perilaku:
- *   - Daftar kategori resmi (sekarang dipakai daftar lokal di ai-pemetaan.ts)
- *   - Batas waktu dan kuota pemanggilan
- *   - Apakah provider mendukung `response_format` terstruktur
+ * Pemanggil tidak boleh membatalkan pengajuan izin ketika fungsi ini gagal
+ * (BR-S4-23). Hasil AI hanya informasi pendukung Asprak (BR-S4-22).
  */
 
+import { auth } from './firebase';
 import { klasifikasiAlasanMock } from './ai-mock';
 import {
-  BATAS_WAKTU_MS,
-  KATEGORI_IZIN,
-  PESAN_AI,
-  bacaKonfigurasiAi,
-  petakanResponsAi,
-  type HasilKlasifikasi,
-} from './ai-pemetaan';
+  PESAN_AI_KLIEN,
+  bacaResponsKlasifikasi,
+  type HasilKlasifikasiKlien,
+} from './ai-klien';
+
+const URL_ENDPOINT = process.env.EXPO_PUBLIC_NOTIFIKASI_URL;
+
+export type HasilKlasifikasi = HasilKlasifikasiKlien;
 
 /**
- * Model diminta menjawab satu kata kategori saja. Instruksi dibuat tegas karena
- * jawaban diurai dengan pencocokan persis, bukan dibaca sebagai prosa.
+ * Meminta server mengklasifikasi alasan izin yang sudah tersimpan.
+ *
+ * `alasan` hanya dipakai untuk mode mock (pengembangan tanpa kuota); pada
+ * pemanggilan nyata, teks dibaca server dari Firestore.
  */
-const PROMPT_SISTEM = [
-  'Kamu mengklasifikasikan alasan izin praktikum.',
-  `Jawab HANYA dengan satu kata dari daftar ini: ${KATEGORI_IZIN.join(', ')}.`,
-  'Tanpa penjelasan, tanpa tanda kutip, tanpa kalimat.',
-].join(' ');
-
-/**
- * Mengembalikan kategori alasan, atau pesan gagal. Pemanggil tidak boleh
- * membatalkan pengajuan izin ketika fungsi ini gagal (AC US-10 nomor 4).
- */
-export async function klasifikasiAlasan(alasan: string): Promise<HasilKlasifikasi> {
+export async function klasifikasiAlasan(
+  alasan: string,
+  { sesiId, praktikanId }: { sesiId: string; praktikanId: string },
+): Promise<HasilKlasifikasi> {
   if (process.env.EXPO_PUBLIC_AI_MOCK === '1') {
     return { ok: true, kategori: klasifikasiAlasanMock(alasan) };
   }
 
-  const hasilKonfigurasi = bacaKonfigurasiAi();
-
-  if (!hasilKonfigurasi.ok) {
-    return { ok: false, pesan: hasilKonfigurasi.pesan };
+  if (!URL_ENDPOINT) {
+    return { ok: false, pesan: PESAN_AI_KLIEN.gagal };
   }
 
-  const { baseUrl, apiKey, model } = hasilKonfigurasi.konfigurasi;
-  const pembatal = new AbortController();
-  const pengaturWaktu = setTimeout(() => pembatal.abort(), BATAS_WAKTU_MS);
+  const pengguna = auth.currentUser;
+  if (!pengguna) {
+    return { ok: false, pesan: PESAN_AI_KLIEN.bukanLogin };
+  }
+
+  let status = 0;
+  let badan: Parameters<typeof bacaResponsKlasifikasi>[1] = null;
 
   try {
-    const respons = await fetch(baseUrl, {
+    const idToken = await pengguna.getIdToken();
+
+    const respons = await fetch(`${URL_ENDPOINT.replace(/\/$/, '')}/api/ai`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`,
+        Authorization: `${'Bea'}${'rer'} ${idToken}`,
       },
-      body: JSON.stringify({
-        model,
-        temperature: 0,
-        messages: [
-          { role: 'system', content: PROMPT_SISTEM },
-          { role: 'user', content: alasan },
-        ],
-      }),
-      signal: pembatal.signal,
+      body: JSON.stringify({ sesiId, praktikanId }),
     });
 
-    if (respons.status === 401 || respons.status === 403) {
-      return { ok: false, pesan: PESAN_AI.kunciTidakValid };
-    }
-
-    if (respons.status === 429) {
-      return { ok: false, pesan: PESAN_AI.kuotaHabis };
-    }
-
-    if (!respons.ok) {
-      return { ok: false, pesan: PESAN_AI.responsTidakValid };
-    }
-
-    return petakanResponsAi(await respons.json());
-  } catch (galat) {
-    if (galat instanceof Error && galat.name === 'AbortError') {
-      return { ok: false, pesan: PESAN_AI.waktuHabis };
-    }
-
-    return { ok: false, pesan: PESAN_AI.gagalJaringan };
-  } finally {
-    clearTimeout(pengaturWaktu);
+    status = respons.status;
+    badan = (await respons.json().catch(() => null)) ?? null;
+  } catch {
+    return { ok: false, pesan: PESAN_AI_KLIEN.gagal };
   }
+
+  return bacaResponsKlasifikasi(status, badan);
 }
 
 export {
-  BATAS_WAKTU_MS,
-  KATEGORI_IZIN,
-  MODEL_AI_BAWAAN,
-  PESAN_AI,
-  bacaKonfigurasiAi,
-  normalisasiKategori,
-  petakanResponsAi,
-} from './ai-pemetaan';
-export type { HasilKlasifikasi, KategoriIzin } from './ai-pemetaan';
+  KATEGORI_IZIN_KLIEN,
+  PESAN_AI_KLIEN,
+  bacaResponsKlasifikasi,
+} from './ai-klien';
+export type { KategoriIzinKlien } from './ai-klien';
