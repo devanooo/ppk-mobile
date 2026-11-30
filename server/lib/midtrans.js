@@ -47,4 +47,28 @@ function petakanStatus({ transaction_status, fraud_status } = {}) {
   return 'pending';
 }
 
-module.exports = { petakanStatus, signatureSah };
+/**
+ * Menentukan apakah status pembayaran mengubah status tagihan.
+ *
+ * Fungsi ini sengaja hanya mengembalikan status tagihan. Status kehadiran ada di
+ * subcollection `sesi/{sesiId}/presensi`, yang tidak pernah disentuh webhook
+ * (BR-S4-17: pembayaran tidak mengubah status kehadiran).
+ */
+function aksiUntukTagihan({ statusTagihan, statusBayar }) {
+  // Tagihan lunas bersifat final; tidak mundur karena callback telat.
+  if (statusTagihan === 'dibayar') {
+    return { ubahTagihan: false };
+  }
+
+  if (statusBayar === 'success') {
+    return { ubahTagihan: true, statusBaru: 'dibayar' };
+  }
+
+  if (statusBayar === 'failed') {
+    return { ubahTagihan: true, statusBaru: 'gagal' };
+  }
+
+  return { ubahTagihan: false };
+}
+
+module.exports = { aksiUntukTagihan, petakanStatus, signatureSah };
