@@ -86,7 +86,7 @@ export function useAktivitasLaboratorium({
     };
 
     const berhenti =
-      peran === 'asisten'
+      peran === 'asprak'
         ? dengarkanAktivitasAsisten(db, userId, tangani)
         : dengarkanAktivitasPraktikan(db, userId, tangani);
 

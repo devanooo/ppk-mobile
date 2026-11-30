@@ -17,6 +17,8 @@ Dokumen ini menjadi acuan pelaksanaan Sprint 4. Setiap perubahan scope, kontrak 
 
 **Catatan sumber.** Repository hanya memuat satu berkas PDF referensi Sprint 4, yaitu `PEMBAGIAN JOBDESC SPRINT 4 — PRAKTIKUMKU.pdf`. Berkas requirement resmi terpisah dan berkas perbaikan sprint sebelumnya yang terpisah tidak ditemukan. Seluruh requirement dan perbaikan pada dokumen ini diambil dari PDF tersebut. Hal yang tidak tercantum di PDF ditandai TBD, bukan diasumsikan.
 
+> **Keputusan final Sprint 4 (30 November 2026).** Ownership, kontrak data, arsitektur Firebase/Vercel, Midtrans, AI, notifikasi, dan aturan denda dicatat di [`../decisions/sprint-4-technical-decisions.md`](../decisions/sprint-4-technical-decisions.md). Bila ada perbedaan, dokumen keputusan tersebut berlaku untuk pekerjaan Sprint 4; bagian di bawah tetap disimpan sebagai riwayat perencanaan.
+
 ## 2. Sprint Goals
 
 Pada akhir Sprint 4, alur berikut harus berjalan end-to-end dengan Firebase Authentication dan Cloud Firestore:
@@ -556,7 +558,7 @@ React Native
     |
     | permintaan membuat transaksi (tanpa Secret Key)
     v
-Backend (Firebase Cloud Functions atau server terpisah: TBD)
+Backend Vercel (server terpisah; bukan Firebase Cloud Functions)
     |
     | membuat transaksi dengan Secret Key di server
     v
@@ -575,7 +577,7 @@ React Native membaca status terbaru dari Firestore
 
 Ketentuan:
 1. Secret Key Midtrans tidak boleh disimpan di aplikasi React Native.
-2. Backend Midtrans menunggu konfirmasi pengajar: Firebase Cloud Functions atau backend/server terpisah. Status TBD.
+2. Backend Midtrans adalah Vercel (server terpisah). Firebase Cloud Functions tidak digunakan. Status final.
 3. Endpoint backend, skema request/response, signature verification, dan mekanisme autentikasi wajib disepakati sebelum implementasi.
 4. Callback/webhook membutuhkan endpoint HTTPS yang dapat diakses Midtrans. Mekanisme untuk development TBD.
 5. Status tagihan hanya berubah setelah verifikasi backend.
@@ -585,9 +587,9 @@ Ketentuan:
 ### 9.7 Integrasi AI
 
 Ketentuan:
-1. API AI disediakan pengajar. Format layanan, endpoint, metode autentikasi, dan format respons belum dikonfirmasi. Status TBD.
+1. API AI disediakan pengajar. Auth API tersedia melalui environment variable; nilai rahasia tidak dicatat di repository. Endpoint dan payload yang sudah berjalan tidak diubah tanpa konfirmasi.
 2. Bila API memakai API key atau credential rahasia, pemanggilan harus melalui backend.
-3. Penggunaan `EXPO_PUBLIC_AI_API_KEY` di aplikasi dicatat sebagai security gap dan tidak boleh dipakai untuk credential rahasia.
+3. Penggunaan `EXPO_PUBLIC_AI_API_KEY` di aplikasi dicatat sebagai security gap dan tidak boleh dipakai untuk credential rahasia. Mock `EXPO_PUBLIC_AI_MOCK=1` dipertahankan selama API belum siap.
 4. Bila pengajar memberikan file model, bukan API siap pakai, Devano harus mengimplementasikan preprocessing dan inference sesuai spesifikasi model. Detail TBD.
 5. Hasil analisis disimpan bersama data pengajuan izin.
 6. Kegagalan AI tidak boleh menghambat pengajuan izin.
@@ -601,18 +603,18 @@ Ketentuan:
 3. Notifikasi pembayaran gagal dipicu oleh status transaksi `failed` atau status yang membutuhkan penyelesaian lanjutan.
 4. Notifikasi harus dapat diklik dan mengarah ke halaman relevan.
 5. Notifikasi harus berjalan pada kondisi foreground, background, dan terminated sesuai dukungan platform.
-6. Mekanisme pengiriman notifikasi dan kebutuhan layanan tambahan TBD, mengikuti keputusan Sprint 3 dan konfirmasi PM.
+6. Mekanisme pengiriman notifikasi memakai endpoint Vercel yang sudah berjalan. Endpoint duplikat tidak dibuat.
 
 ### 9.9 Dependency eksternal dan lingkungan
 
 | Dependency | Keterangan | Status |
 |---|---|---|
 | Firebase Auth dan Firestore | Dilanjutkan dari Sprint 2 | Tersedia |
-| Midtrans Sandbox | Client key dan server key, backend | Sebagian TBD |
-| Backend payment | Cloud Functions atau server terpisah | TBD |
-| API AI | Endpoint, auth, request, response | TBD |
+| Midtrans Sandbox | Client key dan server key di environment Vercel | Sandbox final, kredensial TBD |
+| Backend payment | Vercel, bukan Firebase Cloud Functions | Final |
+| API AI | Auth tersedia melalui environment variable; endpoint dan payload yang berjalan tidak diubah | Sebagian TBD |
 | Model AI file | Bila diberikan pengajar | TBD |
-| Push notification | Mekanisme dan layanan | TBD |
+| Push notification | Endpoint Vercel `server/api/notifikasi.js` | Tersedia |
 | Map/lokasi/QR | Dilanjutkan dari Sprint 3 | Tersedia, verifikasi platform |
 | Developer Auth | Reset password | Koordinasi P2 |
 
@@ -968,21 +970,23 @@ Sprint 4 dinyatakan selesai apabila:
 
 ### 13.2 TBD
 
+Baris yang sudah diputuskan pada 30 November 2026 ditandai "Diputuskan" dan dipertahankan sebagai riwayat. Keputusan lengkap ada di [`../decisions/sprint-4-technical-decisions.md`](../decisions/sprint-4-technical-decisions.md).
+
 | Item | Status | Pemilik | Dampak |
 |---|---|---|---|
 | Periode Sprint 4 | TBD | PM/Pengajar | Perencanaan waktu |
-| Backend Midtrans: Firebase Cloud Functions atau server terpisah | TBD | PM/Pengajar | Implementasi DVN-06 sampai DVN-10 |
+| Backend Midtrans: Firebase Cloud Functions atau server terpisah | Diputuskan: Vercel, bukan Cloud Functions | PM/Pengajar | Implementasi DVN-06 sampai DVN-10 |
 | Endpoint backend, request/response, signature verification | TBD | PM/Devano | Integrasi pembayaran |
 | Mekanisme callback HTTPS untuk development | TBD | PM/Devano | Pengujian webhook |
-| Endpoint API AI, metode autentikasi, request body, response body | TBD | PM/Devano/Pengajar | Implementasi DVN-19 sampai DVN-23 |
+| Endpoint API AI, metode autentikasi, request body, response body | Auth env tersedia; endpoint/payload berjalan tidak diubah | PM/Devano/Pengajar | Implementasi DVN-19 sampai DVN-23 |
 | Daftar kategori/format hasil analisis AI | TBD | Devano/Pengajar | Pemetaan field hasil AI |
 | Apakah AI berupa API atau file model | TBD | PM/Pengajar | preprocessing/inference |
 | Batas waktu dan kuota API AI | TBD | PM/Pengajar | Penanganan timeout dan biaya |
-| Mekanisme push notification dan layanan tambahan | TBD | PM/Devano | DVN-14 sampai DVN-27 |
+| Mekanisme push notification dan layanan tambahan | Diputuskan: endpoint Vercel yang sudah berjalan | PM/Devano | DVN-14 sampai DVN-27 |
 | Format template bulk insert | TBD | Dehar/PM | DHR-06 |
 | Format penanda seed idempotent | TBD | Anggi/Dehar | ANG-06 |
 | Format kode mata kuliah | TBD | Anggi/Dehar | DHR-03 |
-| Nominal denda dan aturan grace period | TBD | PM/Pengajar | DVN-01, DVN-02 |
+| Nominal denda dan aturan grace period | Diputuskan: Rp10.000 dan 15 menit, configurable | PM/Pengajar | DVN-01, DVN-02 |
 | Status tagihan final dan pemetaan status Midtrans | TBD | Anggi/Devano | DVN-09, DVN-10 |
 | Nilai status kehadiran final (`excused-absence`, `alpha`, dan lainnya) | TBD | Anggi/Nashwa/Devano | NSW-10, DVN-17 |
 | Field `laboratoriumIds` pada `users` | TBD | Anggi/Dehar | Relasi anggota dan rules |

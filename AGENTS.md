@@ -1,8 +1,8 @@
-This is an Expo/React Native application for iOS, Android, and Web. Prioritize mobile-first patterns and iOS/Android compatibility; Web must still build and run. Sprint 2 replaces the Sprint 1 data layer, so read `docs/sprints/sprint-2.md` before touching data, auth, or config.
+This is an Expo/React Native application for iOS, Android, and Web. Prioritize mobile-first patterns and iOS/Android compatibility; Web must still build and run. Sprint 4 builds on Sprint 2 and Sprint 3, so read `docs/sprints/sprint-4.md` and `docs/decisions/sprint-4-technical-decisions.md` before touching data, auth, config, denda, payment, AI, or notification.
 
 ## Project: PraktikumKU
 
-Sistem informasi praktikum untuk mencatat kehadiran, dengan 2 peran: **praktikan** dan **asisten**. Sprint 1 fokus UI; data dummy + state in-memory + auth dummy. Sprint 2 mengganti semuanya dengan Firebase Authentication dan Cloud Firestore (lihat `docs/sprints/sprint-2.md`).
+Sistem informasi praktikum untuk mencatat kehadiran, dengan 3 peran: **praktikan**, **asprak**, dan **aslab**. Sprint 1 fokus UI dengan data dummy; Sprint 2 memakai Firebase Authentication dan Cloud Firestore; Sprint 3 menambahkan lokasi, QR, Maps, dan notifikasi; Sprint 4 menambahkan role Aslab, administrasi laboratorium, denda, pembayaran Midtrans Sandbox melalui Vercel, AI, dan notifikasi lanjutan.
 
 Baca sebelum mengubah kode:
 
@@ -10,22 +10,25 @@ Baca sebelum mengubah kode:
 - `docs/PEMBAGIAN-TUGAS.md` — pemilik setiap path
 - `docs/GIT-WORKFLOW.md` — branch, commit, PR
 - `docs/sprints/sprint-2.md` — scope, pembagian tugas, dan kontrak data Sprint 2
+- `docs/sprints/sprint-4.md` - scope, pembagian tugas, dan kontrak data Sprint 4
+- `docs/decisions/sprint-4-technical-decisions.md` - keputusan teknis Sprint 4
 
 ## Ownership (wajib)
 
-Tabel dan aturan di bagian ini berlaku untuk Sprint 1. Pembagian Sprint 2 (P1 identitas dan lapisan data, P2 izin dan AI, P3 kelas, sesi, presensi) ada di `docs/sprints/sprint-2.md` bagian 6. Bila keduanya berbeda, dokumen Sprint 2 menang untuk pekerjaan Sprint 2.
+Tabel ini berlaku untuk Sprint 4. Riwayat pembagian Sprint 1 ada di `docs/PEMBAGIAN-TUGAS.md` bagian 1-8, Sprint 2 di `docs/sprints/sprint-2.md` bagian 6, dan Sprint 3 di `docs/sprints/sprint-3.md` bagian 6. Untuk pekerjaan Sprint 4, tabel ini dan `.github/CODEOWNERS` yang berlaku.
 
 | Path | Owner |
 |---|---|
-| `src/app/_layout.tsx`, `src/app/index.tsx`, `src/app/login.tsx`, `src/features/auth/**`, `src/app/(praktikan)/**`, `src/features/praktikan/**` | P1 |
-| `src/app/(asisten)/**`, `src/features/asisten/**` | P2 |
-| `src/constants/tokens.js`, `src/constants/theme.ts`, `src/types/**`, `src/data/**`, `src/store/**`, `src/components/ui/**` | P3 |
-| `README.md`, `docs/**`, `AGENTS.md`, `.github/**` | PM |
+| `src/app/(aslab)/**`, `src/features/aslab/**`, `src/lib/laboratorium.ts`, `src/lib/kelas.ts`, `src/lib/validasi.ts`, `src/app/_layout.tsx`, `src/app/index.tsx`, `src/app/login.tsx`, `src/app/register.tsx`, `src/features/auth/**`, `src/lib/auth.ts`, `src/lib/firestore.ts`, `src/lib/konversi.ts`, `src/store/**` | P1 Dehar |
+| `src/app/(asisten)/**`, `src/app/(praktikan)/**`, `src/app/maps/**`, `src/features/asisten/**`, `src/features/presensi/**`, `src/features/izin/**`, `src/features/maps/**`, `src/features/praktikan/**`, `src/lib/presensi.ts`, `src/lib/izin*.ts`, `src/lib/sesi.ts` | P2 Nashwa |
+| `src/lib/denda.ts`, `src/lib/tagihan.ts`, `src/lib/pembayaran.ts`, `src/lib/ai*.ts`, `src/features/denda/**`, `src/features/notifikasi/**`, `src/lib/notifikasi.ts`, `src/features/qr/**`, `src/components/ui/**`, `src/constants/tokens.js`, `src/constants/theme.ts`, `src/global.css`, `server/**` | P3 Devano |
+| `README.md`, `docs/**`, `AGENTS.md`, `.github/**`, `app.json`, `app.config.js`, `.env.example`, `firestore.rules`, `src/lib/firebase.ts`, `src/types/**` | PM Anggi |
 
 - Satu path satu owner. Perubahan di path orang lain hanya lewat PR ke owner tersebut.
-- File beku setelah D1 (jangan diubah tanpa persetujuan owner): `src/app/_layout.tsx`, `src/constants/tokens.js`, `src/constants/theme.ts`, `src/types/index.ts`, `src/components/ui/index.ts`, `src/data/credentials.ts`.
+- `src/app/(asisten)/rekap.tsx` dan `src/app/(asisten)/rekap/**` tetap milik P2 Nashwa, bukan P3.
+- File kontrak bersama yang perlu persetujuan PM: `src/types/firestore.ts`, `src/types/index.ts`, `src/lib/firebase.ts`, `firestore.rules`, `app.json`, `.env.example`.
 - Dependency baru dipasang dengan `npx expo install` setelah dikoordinasikan dengan PM dan dijelaskan di deskripsi PR.
-- Jangan membuat file sementara di area orang lain.
+- Jangan membuat file implementasi kosong. Jangan membuat file sementara di area orang lain.
 
 ## Aturan implementasi
 
@@ -34,6 +37,8 @@ Tabel dan aturan di bagian ini berlaku untuk Sprint 1. Pembagian Sprint 2 (P1 id
 - **Layar:** pisahkan presentational component (menerima props) dari route file (memanggil hook store). Route file harus tipis.
 - **State (Sprint 1):** satu sumber kebenaran di `src/store/session-store.tsx`. Dilarang menduplikasi state sesi, presensi, atau autentikasi secara lokal di layar. Mutasi hanya lewat aksi store (`login`, `logout`, `setUser`, `bukaSesi`, `tutupSesi`, `catatPresensi`). Sprint 2 mengganti sumber state ini dengan Firebase; lihat `docs/sprints/sprint-2.md`.
 - **Data (Sprint 1):** dummy di `src/data/`, tipe di `src/types/`. Jangan invent field baru di layar; kontrak dibekukan setelah D1. Sprint 2 memakai Firestore dan menghapus `src/data/dummy.ts`.
+- **Backend (Sprint 4):** Firebase Authentication dan Cloud Firestore tetap menjadi sumber identitas dan data aplikasi. Vercel menjadi backend integrasi eksternal untuk Midtrans, AI bila credential harus disembunyikan, dan notifikasi. Firebase Cloud Functions tidak dipakai. Midtrans hanya Sandbox; server key hanya di environment Vercel, bukan di aplikasi atau `EXPO_PUBLIC_*`.
+- **Denda (Sprint 4):** Rp10.000 per kejadian keterlambatan dengan grace period 15 menit. Presensi sampai 15 menit setelah sesi dimulai dianggap tepat waktu; lebih dari 15 menit dikenakan Rp10.000. Maksimal satu tagihan per praktikan per sesi. Tagihan terhubung ke UID praktikan, sesi, dan presensi. Izin disetujui bebas denda; alpha tidak otomatis didenda; pembayaran tidak mengubah status kehadiran. Nominal dan grace period harus configurable. Perhitungan dan pembuatan tagihan dilakukan backend tepercaya dan idempotent.
 - **Styling:** NativeWind (Tailwind CSS) untuk komponen JSX. Token desain ada di `src/constants/tokens.js` — satu-satunya sumber nilai, dibaca oleh `tailwind.config.js` dan di-re-export bertipe oleh `src/constants/theme.ts`. Dilarang hardcode warna/ukuran font dan dilarang arbitrary value (`p-[13px]`, `text-[#123456]`). Layout wajib flexbox + safe area; target sentuh minimal 44×44 pt.
 - **Interaksi:** konfirmasi perubahan status sesi, presensi, logout, dan ganti peran lewat modal atau bottom sheet; setiap aksi memberi feedback sukses/gagal; tombol nonaktif harus punya alasan yang terlihat.
 - **Auth (Sprint 1):** login dummy memakai username + password dari `src/data/credentials.ts`. Root stack memakai `Stack.Protected`; route `index` dan `login` hanya untuk `user === null`, route peran hanya untuk peran yang sesuai. Logout tidak boleh menghapus `sesi` atau `presensi`. `setUser` hanya untuk ganti peran demo. Sprint 2 mengganti ini dengan Firebase Auth dan menghapus ganti peran demo.

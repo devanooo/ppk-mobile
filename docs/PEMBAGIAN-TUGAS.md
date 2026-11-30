@@ -1,8 +1,8 @@
-# Pembagian Tugas: Sprint 1
+# Pembagian Tugas: Sprint 1 dan Sprint 4
 
 Tujuan dokumen: setiap file punya **tepat satu pemilik**. Tidak ada dua orang mengedit path yang sama dalam satu sprint.
 
-> Dokumen ini berlaku untuk Sprint 1. Pembagian tugas dan aturan koordinasi Sprint 2 ada di [`sprints/sprint-2.md`](sprints/sprint-2.md) bagian 6. Aturan di bawah, termasuk file beku dan larangan dependency, hanya mengikat pekerjaan Sprint 1.
+> Dokumen ini memuat riwayat pembagian Sprint 1 (bagian 1-8) dan pembagian Sprint 4 (bagian 9). Untuk pekerjaan Sprint 4, bagian 9 dan `.github/CODEOWNERS` yang berlaku. Pembagian Sprint 2 ada di [`sprints/sprint-2.md`](sprints/sprint-2.md) bagian 6 dan Sprint 3 di [`sprints/sprint-3.md`](sprints/sprint-3.md) bagian 6; keduanya disimpan sebagai riwayat.
 
 ## 1. Tim
 
@@ -250,3 +250,50 @@ Kontrak auth guard (P1):
 | PM | `docs/pm-auth-prd`, `chore/pm-pr-template` |
 
 Area `shell` dipakai untuk landing, login, dan auth guard. Aturan branch lengkap ada di [`GIT-WORKFLOW.md`](GIT-WORKFLOW.md).
+
+## 9. Pembagian Tugas Sprint 4
+
+Bagian ini berlaku untuk Sprint 4. Riwayat Sprint 1 di atas tidak dihapus.
+
+### 9.1 Tim dan fokus
+
+| Kode | Nama | Fokus Sprint 4 |
+|---|---|---|
+| PM | Anggi (@anggitakirana) | Dokumentasi, kontrak data, Security Rules, koordinasi, QA integrasi |
+| P1 | Dehar (@21d4n) | Role Aslab, administrasi laboratorium dan kelas, dashboard, fondasi data dan auth |
+| P2 | Nashwa (@nashwanashwa) | Operasional Asprak, sesi, presensi, izin, rekap, navbar, Map Praktikan |
+| P3 | Devano (@devanooo) | Denda, pembayaran Midtrans melalui Vercel, AI, notifikasi, design system |
+
+Vertical slicing dipakai untuk pembagian tanggung jawab fitur. `.github/CODEOWNERS` adalah mekanisme reviewer berdasarkan path, bukan pembagian jenis file.
+
+### 9.2 Matriks ownership path
+
+| Path | Owner |
+|---|---|
+| `src/app/(aslab)/**`, `src/features/aslab/**` | P1 Dehar |
+| `src/lib/laboratorium.ts`, `src/lib/kelas.ts`, `src/lib/validasi.ts` | P1 Dehar |
+| `src/app/_layout.tsx`, `src/app/index.tsx`, `src/app/login.tsx`, `src/app/register.tsx`, `src/features/auth/**` | P1 Dehar |
+| `src/lib/auth.ts`, `src/lib/firestore.ts`, `src/lib/konversi.ts`, `src/store/**` | P1 Dehar |
+| `src/app/(asisten)/**`, `src/app/(praktikan)/**`, `src/app/maps/**` | P2 Nashwa |
+| `src/features/asisten/**`, `src/features/presensi/**`, `src/features/izin/**`, `src/features/maps/**`, `src/features/praktikan/**` | P2 Nashwa |
+| `src/lib/presensi.ts`, `src/lib/izin.ts`, `src/lib/izin-aturan.ts`, `src/lib/izin-sesi.ts`, `src/lib/sesi.ts` | P2 Nashwa |
+| `src/lib/denda.ts`, `src/lib/tagihan.ts`, `src/lib/pembayaran.ts` | P3 Devano |
+| `src/lib/ai.ts`, `src/lib/ai-pemetaan.ts`, `src/lib/ai-mock.ts`, `src/lib/ai-logic.assert.mjs` | P3 Devano |
+| `src/features/denda/**`, `src/app/(praktikan)/denda.tsx`, `src/app/(praktikan)/pembayaran.tsx` | P3 Devano |
+| `src/features/notifikasi/**`, `src/lib/notifikasi.ts`, `server/**` | P3 Devano |
+| `src/features/qr/**`, `src/components/ui/**`, `src/constants/tokens.js`, `src/constants/theme.ts`, `src/global.css` | P3 Devano |
+| `src/lib/qr.ts`, `src/lib/qr-logic.assert.mjs` | P2 Nashwa dan P3 Devano |
+| `README.md`, `docs/**`, `AGENTS.md`, `.github/**` | PM Anggi |
+| `app.json`, `app.config.js`, `.env.example`, `firestore.rules`, `src/lib/firebase.ts` | PM Anggi |
+| `src/types/firestore.ts`, `src/types/index.ts` | PM Anggi, perubahan disetujui PM |
+
+Catatan:
+
+1. `src/app/(asisten)/rekap.tsx` dan `src/app/(asisten)/rekap/**` tetap milik P2 Nashwa, bukan P3.
+2. P3 tidak memiliki `src/features/izin/**`. Tampilan izin Asprak tetap milik P2; P3 hanya menyediakan modul AI dan kontrak hasil analisis.
+3. Path yang belum dibuat tetap dicatat di `.github/CODEOWNERS` agar reviewer sudah jelas. Jangan membuat file implementasi kosong hanya untuk memenuhi path.
+4. Perubahan pada file kontrak bersama (`src/types/firestore.ts`, `src/types/index.ts`, `src/lib/firebase.ts`, `firestore.rules`, `app.json`, `.env.example`) perlu persetujuan PM.
+
+### 9.3 Urutan CODEOWNERS
+
+GitHub memakai pattern terakhir yang cocok. Karena itu `.github/CODEOWNERS` menaruh fallback `*` di paling atas, lalu pattern yang makin spesifik di bawahnya. Override `src/app/(asisten)/rekap/**` dan `src/app/(praktikan)/denda.tsx` berada setelah pattern route group yang lebih luas.

@@ -91,3 +91,39 @@ export interface IzinFirestore {
   diputuskanPada?: Timestamp;
   diputuskanOleh?: string;
 }
+
+// =========================================================
+// TAGIHAN
+// Collection: tagihan/{tagihanId}
+// Schema: docs/database/firestore-schema.md bagian 4.8
+
+export type StatusTagihanFirestore = string;
+
+export interface TagihanFirestore {
+  praktikanId: string;
+  sesiId: string;
+  kelasId: string;
+  labId: string;
+  mataKuliahId: string;
+  nominal: number;
+  status: StatusTagihanFirestore;
+  dibuatPada: Timestamp;
+}
+
+// =========================================================
+// PEMBAYARAN
+// Collection: pembayaran/{pembayaranId}
+// Schema: docs/database/firestore-schema.md bagian 4.9
+
+export type StatusPembayaranFirestore = 'pending' | 'success' | 'failed';
+
+export interface PembayaranFirestore {
+  tagihanId: string;
+  praktikanId: string;
+  labId: string;
+  nominal: number;
+  orderId: string;
+  status: StatusPembayaranFirestore;
+  dibuatPada: Timestamp;
+  dibayarPada: Timestamp | null;
+}

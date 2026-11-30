@@ -1,7 +1,7 @@
 
 # PraktikumKU
 
-Aplikasi catatan kehadiran praktikum untuk praktikan dan asisten.
+Aplikasi catatan kehadiran praktikum untuk praktikan, asprak, dan aslab.
 
 Aplikasi ini berjalan di **iOS, Android, dan Web** dari satu codebase Expo.
 
@@ -10,9 +10,9 @@ Pengembangan aplikasi dilakukan melalui empat sprint:
 - **Sprint 1:** Pengembangan UI, navigasi, dan alur dasar aplikasi menggunakan data dummy.
 - **Sprint 2:** Integrasi Firebase Authentication, Cloud Firestore, dan pengajuan izin dengan klasifikasi AI.
 - **Sprint 3:** Pengembangan presensi berbasis lokasi dan QR Code, Maps, serta push notification.
-- **Sprint 4:** Integrasi data dinamis Firebase, pengelolaan akun berdasarkan role, seed data, dan Firestore Security Rules.
+- **Sprint 4:** Role Aslab, administrasi laboratorium, denda, pembayaran Midtrans Sandbox melalui Vercel, AI, notifikasi lanjutan, serta penyempurnaan navigasi.
 
-Saat ini fokus pengembangan berada pada implementasi Sprint 4, yaitu memastikan autentikasi, pengelolaan data, dan hak akses pengguna terintegrasi dengan Firebase.
+Saat ini fokus pengembangan berada pada implementasi Sprint 4, yaitu memastikan role Aslab, administrasi laboratorium, denda, pembayaran, AI, notifikasi, dan hak akses pengguna terintegrasi dengan Firebase dan backend Vercel.
 
 ## Akun Demo Sprint 4
 
