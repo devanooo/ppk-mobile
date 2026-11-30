@@ -1,3 +1,4 @@
+
 import React, { useEffect, useRef, useState } from 'react';
 
 import {
@@ -21,24 +22,19 @@ import { AppButton } from '@/components/ui';
 import { db } from '@/lib/firebase';
 import { useSession } from '@/store/session-store';
 
-// Custom hooks
 import { useLaboratories } from './hooks/useLaboratories';
 import { useLocation } from './hooks/useLocation';
 import { useAktivitasLaboratorium } from './hooks/useAktivitasLaboratorium';
 
-// Components
 import LaboratoryMarker from './components/LaboratoryMarker';
 import MapControls from './components/MapControls';
 import LaboratoryBottomSheet from './components/LaboratoryBottomSheet';
 import LaboratoryPickerSheet from './components/LaboratoryPickerSheet';
 
-// Constants
 import { LABORATORY_OPTIONS } from './constants/laboratory';
 
-// Utilities
 import { calculateDistance } from './utils/haversine';
 
-// Types
 import type {
   Laboratory,
   LaboratoryId,
@@ -59,6 +55,7 @@ const INITIAL_REGION: Region = {
 
 interface MapsScreenProps {
   mode?: 'view' | 'select';
+  initialLabId?: LaboratoryId;
   onSelectLocation?: (lab: Laboratory) => void;
 }
 
@@ -67,6 +64,7 @@ interface MapsScreenProps {
 
 export default function MapsScreen({
   mode = 'view',
+  initialLabId,
   onSelectLocation,
 }: MapsScreenProps) {
   const mapRef = useRef<MapView>(null);
@@ -77,7 +75,7 @@ export default function MapsScreen({
   const hasCenteredOnUser = useRef(false);
 
   const [selectedLabId, setSelectedLabId] =
-    useState<Laboratory['id'] | null>(null);
+    useState<LaboratoryId | null>(initialLabId ?? null);
 
   const [pesanPilihLab, setPesanPilihLab] =
     useState<string>();
@@ -119,11 +117,28 @@ export default function MapsScreen({
       (option) => option.id === selectedLabId,
     )?.label ?? 'laboratorium ini';
 
+  // Pesan jika lab dari sesi tidak ditemukan.
+  const pesanLabAwal =
+    initialLabId &&
+    !labsLoading &&
+    !labsError &&
+    !laboratories.some((lab) => lab.id === initialLabId)
+      ? `Data lokasi ${
+          LABORATORY_OPTIONS.find(
+            (option) => option.id === initialLabId,
+          )?.label ?? 'Laboratorium'
+        } untuk sesi ini belum tersedia.`
+      : undefined;
+
   // ========================================
   // CENTER MAP ON USER LOCATION
 
   useEffect(() => {
-    if (!location || hasCenteredOnUser.current) {
+    if (
+      initialLabId ||
+      !location ||
+      hasCenteredOnUser.current
+    ) {
       return;
     }
 
@@ -138,7 +153,7 @@ export default function MapsScreen({
     );
 
     hasCenteredOnUser.current = true;
-  }, [location]);
+  }, [location, initialLabId]);
 
   // ========================================
   // HANDLERS
@@ -182,7 +197,6 @@ export default function MapsScreen({
     setPesanPilihLab(undefined);
     setSelectedLabId(lab.id);
 
-    // Delay kecil supaya state update selesai dulu sebelum animasi
     setTimeout(() => {
       mapRef.current?.animateToRegion(
         {
@@ -198,6 +212,7 @@ export default function MapsScreen({
 
   const handleSelectLabById = (labId: LaboratoryId) => {
     const lab = laboratories.find((item) => item.id === labId);
+
     const label =
       LABORATORY_OPTIONS.find((option) => option.id === labId)
         ?.label ?? 'Laboratorium';
@@ -213,15 +228,46 @@ export default function MapsScreen({
   };
 
   // ========================================
+  // CENTER MAP ON INITIAL LAB FROM SESSION
+
+  useEffect(() => {
+    if (
+      mode !== 'view' ||
+      !initialLabId ||
+      labsLoading ||
+      labsError
+    ) {
+      return;
+    }
+
+    const lab = laboratories.find(
+      (item) => item.id === initialLabId,
+    );
+
+    if (!lab) return;
+
+    mapRef.current?.animateToRegion(
+      {
+        latitude: lab.location.latitude,
+        longitude: lab.location.longitude,
+        latitudeDelta: 0.002,
+        longitudeDelta: 0.002,
+      },
+      600,
+    );
+  }, [
+    mode,
+    initialLabId,
+    labsLoading,
+    labsError,
+    laboratories,
+  ]);
+
+  // ========================================
   // RENDER
 
   return (
     <View style={styles.container}>
-
-      {/* ==================================
-          GOOGLE MAPS
-      ================================== */}
-
       <MapView
         ref={mapRef}
         provider={PROVIDER_GOOGLE}
@@ -240,7 +286,6 @@ export default function MapsScreen({
           left: 16,
         }}
       >
-
         {laboratories.map((lab) => (
           <LaboratoryMarker
             key={lab.id}
@@ -262,14 +307,9 @@ export default function MapsScreen({
             strokeWidth={2}
           />
         )}
-
-        {/* UserLocationMarker diganti showsUserLocation di MapView (titik biru native) */}
-
       </MapView>
 
-      {/* ==================================
-          BACK BUTTON + HEADER (sejajar)
-      ================================== */}
+      {/* BACK BUTTON + HEADER */}
 
       <View style={[styles.topBar, { top: headerTop }]}>
         <Pressable
@@ -301,6 +341,7 @@ export default function MapsScreen({
               ? 'Pilih Laboratorium'
               : 'Peta Laboratorium'}
           </Text>
+
           <Text style={styles.headerSubtitle}>
             {mode === 'select'
               ? 'Ketuk laboratorium, lalu pilih lokasi ini.'
@@ -309,9 +350,7 @@ export default function MapsScreen({
         </View>
       </View>
 
-      {/* ==================================
-          MAP CONTROLS
-      ================================== */}
+      {/* MAP CONTROLS */}
 
       <View
         style={[
@@ -325,9 +364,7 @@ export default function MapsScreen({
         />
       </View>
 
-      {/* ==================================
-          GPS STATUS
-      ================================== */}
+      {/* GPS STATUS */}
 
       {!location && (
         <View style={styles.statusCard}>
@@ -343,6 +380,7 @@ export default function MapsScreen({
               <Text style={styles.statusText}>
                 {locationError ?? 'Lokasi belum tersedia'}
               </Text>
+
               <Text style={styles.retryText} onPress={retry}>
                 Coba Lagi
               </Text>
@@ -351,9 +389,7 @@ export default function MapsScreen({
         </View>
       )}
 
-      {/* ==================================
-          FIRESTORE STATUS
-      ================================== */}
+      {/* FIRESTORE STATUS */}
 
       {labsLoading && (
         <View style={styles.loadingCard}>
@@ -369,6 +405,7 @@ export default function MapsScreen({
           <Text style={styles.statusText}>
             Gagal memuat data laboratorium.
           </Text>
+
           <AppButton
             className="mt-two"
             label="Coba Lagi"
@@ -379,9 +416,7 @@ export default function MapsScreen({
         </View>
       )}
 
-      {/* ==================================
-          SELECTED LAB BOTTOM SHEET
-      ================================== */}
+      {/* SELECTED LAB BOTTOM SHEET */}
 
       {selectedLab && (
         <LaboratoryBottomSheet
@@ -398,25 +433,21 @@ export default function MapsScreen({
         />
       )}
 
-      {/* ==================================
-          LABORATORY PICKER
-      ================================== */}
+      {/* LABORATORY PICKER */}
 
       {!selectedLab && !labsLoading && !labsError && (
         <LaboratoryPickerSheet
           selectedLabId={selectedLabId}
-          pesan={pesanPilihLab}
+          pesan={pesanPilihLab ?? pesanLabAwal}
           onSelect={handleSelectLabById}
         />
       )}
-
     </View>
   );
 }
 
 // ========================================
 // STYLES
-// ========================================
 
 const styles = StyleSheet.create({
   container: {
