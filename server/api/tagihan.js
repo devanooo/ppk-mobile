@@ -12,6 +12,7 @@
 
 const { db, pemanggilDari } = require('../lib/admin');
 const { hitungDenda, kunciIdempotensiTagihan } = require('../lib/denda');
+const { susunTagihan } = require('../lib/tagihan');
 
 const ZONA_WAKTU = '+07:00';
 
@@ -111,18 +112,43 @@ async function tangani(req, res) {
   const kelasDokumen = await toko.collection('kelas').doc(sesi.kelasId).get();
   const kelas = kelasDokumen.exists ? kelasDokumen.data() : {};
 
+  // BR-S4-16: izin yang disetujui membebaskan denda sesi terkait.
+  const izinDokumen = await toko
+    .collection('sesi')
+    .doc(sesiId)
+    .collection('izin')
+    .doc(praktikanId)
+    .get();
+  const izin = izinDokumen.exists ? izinDokumen.data() : {};
+
+  const susunan = susunTagihan({
+    praktikanId,
+    sesiId,
+    sesi,
+    kelas,
+    nominal: nominalDenda,
+    izinDisetujui: izin.status === 'disetujui',
+    statusKehadiran: presensiDokumen.data().statusKehadiran,
+  });
+
+  if (!susunan.ok) {
+    // Bebas denda bukan kegagalan: tidak ada tagihan yang perlu dibuat.
+    res.status(200).json({
+      ok: true,
+      dibuat: false,
+      bebasDenda: susunan.bebasDenda === true,
+      pesan: susunan.pesan,
+      menitTerlambat,
+    });
+    return;
+  }
+
   const tagihanId = kunciIdempotensiTagihan(praktikanId, sesiId);
   const rujukan = toko.collection('tagihan').doc(tagihanId);
 
   try {
     await rujukan.create({
-      praktikanId,
-      sesiId,
-      kelasId: sesi.kelasId,
-      labId: sesi.labId || kelas.labId || '',
-      mataKuliahId: kelas.mataKuliahId || '',
-      nominal: nominalDenda,
-      status: 'belum-dibayar',
+      ...susunan.tagihan,
       dibuatPada: new Date(),
     });
   } catch (galat) {

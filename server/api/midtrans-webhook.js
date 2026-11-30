@@ -11,7 +11,7 @@
 // Payment Notification URL = https://<domain>/api/midtrans-webhook
 
 const { db } = require('../lib/admin');
-const { petakanStatus, signatureSah } = require('../lib/midtrans');
+const { aksiUntukTagihan, petakanStatus, signatureSah } = require('../lib/midtrans');
 
 async function tangani(req, res) {
   if (req.method !== 'POST') {
@@ -69,13 +69,15 @@ async function tangani(req, res) {
     if (!tagihanDokumen.exists) return;
 
     const tagihan = tagihanDokumen.data();
-    if (tagihan.status === 'dibayar') return;
+    const aksi = aksiUntukTagihan({
+      statusTagihan: tagihan.status,
+      statusBayar: status,
+    });
 
-    // Status kehadiran tidak pernah diubah oleh pembayaran (BR-S4-17).
-    if (status === 'success') {
-      transaksi.update(rujukanTagihan, { status: 'dibayar' });
-    } else if (status === 'failed') {
-      transaksi.update(rujukanTagihan, { status: 'gagal' });
+    // Hanya status tagihan yang bergerak. `presensi` tidak pernah disentuh,
+    // jadi status kehadiran tidak berubah karena pembayaran (BR-S4-17).
+    if (aksi.ubahTagihan) {
+      transaksi.update(rujukanTagihan, { status: aksi.statusBaru });
     }
   });
 
