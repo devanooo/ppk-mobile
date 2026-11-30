@@ -3,6 +3,7 @@ import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { SymbolView } from 'expo-symbols';
 
 import { FloatingTabBar } from '@/components/ui';
+import { AslabPreviewProvider } from '@/features/aslab/aslab-preview-store';
 import { useTabBarLayout } from '@/hooks/use-tab-bar-layout';
 
 /**
@@ -22,10 +23,11 @@ export default function AslabLayout() {
   }
 
   return (
-    <Tabs
-      tabBar={(props) => <TabBarAslab {...props} />}
-      screenOptions={{ headerShown: false, sceneStyle }}
-    >
+    <AslabPreviewProvider>
+      <Tabs
+        tabBar={(props) => <TabBarAslab {...props} />}
+        screenOptions={{ headerShown: false, sceneStyle }}
+      >
       <Tabs.Screen
         name="dashboard"
         options={{
@@ -116,5 +118,6 @@ export default function AslabLayout() {
         }}
       />
     </Tabs>
+    </AslabPreviewProvider>
   );
 }

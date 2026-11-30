@@ -7,7 +7,13 @@
 import {
   PANJANG_NIM,
   PESAN_VALIDASI,
+  buatNamaKelasMatkul,
+  parseCsv,
+  validasiBatasKeterlambatan,
+  validasiJamSesi,
+  validasiKoordinat,
   validasiNim,
+  validasiRadius,
 } from './validasi.ts';
 
 let jumlah = 0;
@@ -29,5 +35,30 @@ pastikan(
   validasiNim('2406').pesan === PESAN_VALIDASI.nimPraktikan,
   'pesan validasi harus sesuai',
 );
+
+// Validasi ruang laboratorium fisik.
+pastikan(validasiKoordinat(-7.05, 110.44).ok, 'koordinat valid harus diterima');
+pastikan(!validasiKoordinat(-95, 110.44).ok, 'latitude di luar rentang harus ditolak');
+pastikan(validasiRadius(35).ok, 'radius positif harus diterima');
+pastikan(!validasiRadius(0).ok, 'radius 0 harus ditolak');
+pastikan(validasiBatasKeterlambatan(15).ok, 'grace period 15 menit harus diterima');
+pastikan(!validasiBatasKeterlambatan(-1).ok, 'grace period negatif harus ditolak');
+pastikan(validasiJamSesi('07:00', '18:00').ok, 'rentang jam sesi valid harus diterima');
+pastikan(!validasiJamSesi('18:00', '07:00').ok, 'jam mulai >= jam selesai harus ditolak');
+
+// Penamaan kelas gabungan.
+pastikan(
+  buatNamaKelasMatkul('Dasar Pemrograman', 'A') === 'Dasar Pemrograman - Kelas A',
+  'kode kelas singkat harus diformat menjadi Kelas A',
+);
+pastikan(
+  buatNamaKelasMatkul('Dasar Pemrograman', 'Kelas B') === 'Dasar Pemrograman - Kelas B',
+  'label Kelas B tidak boleh digandakan',
+);
+
+// Parser CSV.
+const hasilCsv = parseCsv('mata_kuliah,nama_kelas,kode_lab\nDasar Pemrograman,A,LAB_AP\n');
+pastikan(hasilCsv.length === 2, 'parser CSV harus membaca header dan 1 baris');
+pastikan(hasilCsv[1][2] === 'LAB_AP', 'kolom kode_lab harus terbaca tepat');
 
 console.log(`OK ${jumlah} pemeriksaan validasi`);
