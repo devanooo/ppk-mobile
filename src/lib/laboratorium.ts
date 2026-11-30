@@ -1,0 +1,459 @@
+import {
+  GeoPoint,
+  collection,
+  doc,
+  getDoc,
+  onSnapshot,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  type DocumentData,
+  type Firestore,
+  type Unsubscribe,
+} from 'firebase/firestore';
+
+import { KONFIGURASI_DENDA_BAWAAN } from '@/lib/denda';
+import {
+  validasiBilanganBulatRentang,
+  validasiKoordinat,
+  type HasilValidasi,
+} from '@/lib/validasi';
+
+export const KOLEKSI_LABS = 'labs';
+
+export const RADIUS_LAB_MIN = 10;
+export const RADIUS_LAB_MAX = 1000;
+export const RADIUS_LAB_BAWAAN = 30;
+
+export const BATAS_TERLAMBAT_MIN = 0;
+export const BATAS_TERLAMBAT_MAX = 120;
+export const BATAS_KETERLAMBATAN_BAWAAN =
+  KONFIGURASI_DENDA_BAWAAN.gracePeriodMenit;
+
+export type CakupanLokasiLab =
+  | 'radius-lab'
+  | 'area-gedung'
+  | 'tanpa-batas';
+
+export const CAKUPAN_LOKASI_BAWAAN: CakupanLokasiLab = 'radius-lab';
+
+export const LABEL_CAKUPAN_LOKASI: Record<CakupanLokasiLab, string> = {
+  'radius-lab': 'Dalam radius laboratorium',
+  'area-gedung': 'Area gedung perkuliahan',
+  'tanpa-batas': 'Tanpa batas lokasi',
+};
+
+export const OPSI_CAKUPAN_LOKASI: {
+  nilai: CakupanLokasiLab;
+  label: string;
+}[] = [
+  { nilai: 'radius-lab', label: LABEL_CAKUPAN_LOKASI['radius-lab'] },
+  { nilai: 'area-gedung', label: LABEL_CAKUPAN_LOKASI['area-gedung'] },
+  { nilai: 'tanpa-batas', label: LABEL_CAKUPAN_LOKASI['tanpa-batas'] },
+];
+
+export type Laboratorium = {
+  id: string;
+  code: string;
+  name: string;
+  building: string;
+  floor: number | null;
+  latitude: number;
+  longitude: number;
+  radiusMeters: number;
+  cakupanLokasi: CakupanLokasiLab;
+  batasKeterlambatanMenit: number;
+  plusCode: string;
+  pointType: string;
+  roomCenterVerified: boolean;
+  isActive: boolean;
+};
+
+export type InputLaboratorium = {
+  code: string;
+  name: string;
+  building: string;
+  floor: number | null;
+  latitude: number;
+  longitude: number;
+  radiusMeters: number;
+  cakupanLokasi: CakupanLokasiLab;
+  batasKeterlambatanMenit: number;
+  plusCode?: string;
+  roomCenterVerified: boolean;
+};
+
+export type HasilAksiLab =
+  | { ok: true; pesan: string; id?: string }
+  | { ok: false; pesan: string };
+
+const POLA_KODE_LAB = /^[A-Z0-9_]{2,20}$/;
+
+function adalahCakupanLokasiValid(
+  nilai: unknown,
+): nilai is CakupanLokasiLab {
+  return (
+    nilai === 'radius-lab' ||
+    nilai === 'area-gedung' ||
+    nilai === 'tanpa-batas'
+  );
+}
+
+function bacaKoordinat(
+  lokasi: unknown,
+): { latitude: number; longitude: number } | null {
+  if (lokasi instanceof GeoPoint) {
+    return {
+      latitude: lokasi.latitude,
+      longitude: lokasi.longitude,
+    };
+  }
+
+  if (
+    typeof lokasi === 'object' &&
+    lokasi !== null &&
+    'latitude' in lokasi &&
+    'longitude' in lokasi &&
+    typeof (lokasi as { latitude: unknown }).latitude === 'number' &&
+    typeof (lokasi as { longitude: unknown }).longitude === 'number'
+  ) {
+    return {
+      latitude: (lokasi as { latitude: number }).latitude,
+      longitude: (lokasi as { longitude: number }).longitude,
+    };
+  }
+
+  return null;
+}
+
+export function uraiDokumenLaboratorium(
+  id: string,
+  data: DocumentData,
+): Laboratorium | null {
+  const koordinat = bacaKoordinat(data.location);
+
+  if (
+    !koordinat ||
+    typeof data.code !== 'string' ||
+    typeof data.name !== 'string' ||
+    typeof data.building !== 'string' ||
+    typeof data.radiusMeters !== 'number' ||
+    !Number.isFinite(data.radiusMeters) ||
+    data.radiusMeters <= 0
+  ) {
+    return null;
+  }
+
+  const cekKoordinat = validasiKoordinat(
+    koordinat.latitude,
+    koordinat.longitude,
+  );
+  if (!cekKoordinat.ok) {
+    return null;
+  }
+
+  const floor =
+    typeof data.floor === 'number' && Number.isFinite(data.floor)
+      ? data.floor
+      : null;
+
+  const cakupanLokasi = adalahCakupanLokasiValid(data.cakupanLokasi)
+    ? data.cakupanLokasi
+    : CAKUPAN_LOKASI_BAWAAN;
+
+  const batasKeterlambatanMenit =
+    typeof data.batasKeterlambatanMenit === 'number' &&
+    Number.isInteger(data.batasKeterlambatanMenit) &&
+    data.batasKeterlambatanMenit >= BATAS_TERLAMBAT_MIN
+      ? data.batasKeterlambatanMenit
+      : BATAS_KETERLAMBATAN_BAWAAN;
+
+  return {
+    id,
+    code: data.code,
+    name: data.name,
+    building: data.building,
+    floor,
+    latitude: koordinat.latitude,
+    longitude: koordinat.longitude,
+    radiusMeters: data.radiusMeters,
+    cakupanLokasi,
+    batasKeterlambatanMenit,
+    plusCode: typeof data.plusCode === 'string' ? data.plusCode : '-',
+    pointType: typeof data.pointType === 'string' ? data.pointType : 'lab',
+    roomCenterVerified:
+      typeof data.roomCenterVerified === 'boolean'
+        ? data.roomCenterVerified
+        : false,
+    isActive: typeof data.isActive === 'boolean' ? data.isActive : true,
+  };
+}
+
+/**
+ * Menghasilkan konfigurasi lokasi presensi dan grace period keterlambatan
+ * agar dapat dibaca konsisten oleh modul presensi dan denda.
+ */
+export function konfigurasiPresensiDariLab(lab: Laboratorium) {
+  return {
+    labId: lab.id,
+    labNama: lab.name,
+    latitude: lab.latitude,
+    longitude: lab.longitude,
+    radiusMeters: lab.radiusMeters,
+    cakupanLokasi: lab.cakupanLokasi,
+    wajibValidasiRadius: lab.cakupanLokasi === 'radius-lab',
+    gracePeriodMenit: lab.batasKeterlambatanMenit,
+  };
+}
+
+export function validasiInputLaboratorium(
+  input: InputLaboratorium,
+): HasilValidasi {
+  const kode = input.code.trim().toUpperCase();
+  if (!POLA_KODE_LAB.test(kode)) {
+    return {
+      ok: false,
+      pesan:
+        'Kode laboratorium harus 2 sampai 20 karakter huruf kapital, angka, atau garis bawah (contoh: LAB_B).',
+    };
+  }
+
+  if (!input.name.trim()) {
+    return { ok: false, pesan: 'Nama laboratorium wajib diisi.' };
+  }
+
+  if (!input.building.trim()) {
+    return { ok: false, pesan: 'Lokasi atau nama gedung wajib diisi.' };
+  }
+
+  if (
+    input.floor !== null &&
+    (!Number.isInteger(input.floor) || input.floor < -5 || input.floor > 100)
+  ) {
+    return {
+      ok: false,
+      pesan: 'Lantai harus berupa bilangan bulat yang valid atau dikosongkan.',
+    };
+  }
+
+  const cekKoordinat = validasiKoordinat(input.latitude, input.longitude);
+  if (!cekKoordinat.ok) {
+    return cekKoordinat;
+  }
+
+  const cekRadius = validasiBilanganBulatRentang(
+    input.radiusMeters,
+    RADIUS_LAB_MIN,
+    RADIUS_LAB_MAX,
+    'Radius presensi',
+  );
+  if (!cekRadius.ok) {
+    return cekRadius;
+  }
+
+  if (!adalahCakupanLokasiValid(input.cakupanLokasi)) {
+    return { ok: false, pesan: 'Cakupan lokasi presensi tidak valid.' };
+  }
+
+  const cekBatasTerlambat = validasiBilanganBulatRentang(
+    input.batasKeterlambatanMenit,
+    BATAS_TERLAMBAT_MIN,
+    BATAS_TERLAMBAT_MAX,
+    'Batas keterlambatan',
+  );
+  if (!cekBatasTerlambat.ok) {
+    return cekBatasTerlambat;
+  }
+
+  return { ok: true };
+}
+
+function pesanGalatLab(error: unknown): string {
+  if (typeof error === 'object' && error !== null && 'code' in error) {
+    const kode = (error as { code: unknown }).code;
+
+    if (
+      kode === 'permission-denied' ||
+      kode === 'firestore/permission-denied'
+    ) {
+      return 'Akses perubahan data laboratorium ditolak oleh aturan keamanan Firestore.';
+    }
+
+    if (kode === 'unavailable' || kode === 'firestore/unavailable') {
+      return 'Layanan Firestore sedang tidak terjangkau. Periksa koneksi internet Anda.';
+    }
+
+    if (kode === 'not-found' || kode === 'firestore/not-found') {
+      return 'Dokumen laboratorium tidak ditemukan.';
+    }
+  }
+
+  return 'Terjadi kesalahan saat memproses data laboratorium.';
+}
+
+export function dengarkanLaboratorium(
+  db: Firestore,
+  onData: (daftar: Laboratorium[]) => void,
+  onError: (pesan: string) => void,
+): Unsubscribe {
+  return onSnapshot(
+    collection(db, KOLEKSI_LABS),
+    (snapshot) => {
+      const daftar = snapshot.docs
+        .map((dokumen) =>
+          uraiDokumenLaboratorium(dokumen.id, dokumen.data()),
+        )
+        .filter((item): item is Laboratorium => item !== null);
+
+      daftar.sort((a, b) => a.name.localeCompare(b.name, 'id'));
+      onData(daftar);
+    },
+    (error) => {
+      onError(pesanGalatLab(error));
+    },
+  );
+}
+
+export function dengarkanLaboratoriumById(
+  db: Firestore,
+  labId: string,
+  onData: (lab: Laboratorium | null) => void,
+  onError: (pesan: string) => void,
+): Unsubscribe {
+  return onSnapshot(
+    doc(db, KOLEKSI_LABS, labId),
+    (snapshot) => {
+      if (!snapshot.exists()) {
+        onData(null);
+        return;
+      }
+
+      onData(uraiDokumenLaboratorium(snapshot.id, snapshot.data()));
+    },
+    (error) => {
+      onError(pesanGalatLab(error));
+    },
+  );
+}
+
+export async function buatLaboratorium(
+  db: Firestore,
+  input: InputLaboratorium,
+): Promise<HasilAksiLab> {
+  const hasilValidasi = validasiInputLaboratorium(input);
+  if (!hasilValidasi.ok) {
+    return hasilValidasi;
+  }
+
+  const kode = input.code.trim().toUpperCase();
+  const labId = kode.toLowerCase();
+  const referensi = doc(db, KOLEKSI_LABS, labId);
+
+  try {
+    const eksisting = await getDoc(referensi);
+    if (eksisting.exists()) {
+      return {
+        ok: false,
+        pesan: `Laboratorium dengan kode ${kode} sudah terdaftar.`,
+      };
+    }
+
+    const plusCode = input.plusCode?.trim() || '-';
+
+    await setDoc(referensi, {
+      code: kode,
+      name: input.name.trim(),
+      building: input.building.trim(),
+      floor: input.floor,
+      location: new GeoPoint(input.latitude, input.longitude),
+      radiusMeters: input.radiusMeters,
+      cakupanLokasi: input.cakupanLokasi,
+      batasKeterlambatanMenit: input.batasKeterlambatanMenit,
+      plusCode,
+      pointType: 'lab',
+      roomCenterVerified: input.roomCenterVerified,
+      isActive: true,
+      dibuatPada: serverTimestamp(),
+      diperbaruiPada: serverTimestamp(),
+    });
+
+    return {
+      ok: true,
+      id: labId,
+      pesan: 'Laboratorium berhasil ditambahkan.',
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      pesan: pesanGalatLab(error),
+    };
+  }
+}
+
+export async function perbaruiLaboratorium(
+  db: Firestore,
+  labId: string,
+  input: InputLaboratorium,
+): Promise<HasilAksiLab> {
+  const hasilValidasi = validasiInputLaboratorium(input);
+  if (!hasilValidasi.ok) {
+    return hasilValidasi;
+  }
+
+  const referensi = doc(db, KOLEKSI_LABS, labId);
+  const plusCode = input.plusCode?.trim() || '-';
+
+  try {
+    await updateDoc(referensi, {
+      name: input.name.trim(),
+      building: input.building.trim(),
+      floor: input.floor,
+      location: new GeoPoint(input.latitude, input.longitude),
+      radiusMeters: input.radiusMeters,
+      cakupanLokasi: input.cakupanLokasi,
+      batasKeterlambatanMenit: input.batasKeterlambatanMenit,
+      plusCode,
+      roomCenterVerified: input.roomCenterVerified,
+      diperbaruiPada: serverTimestamp(),
+    });
+
+    return {
+      ok: true,
+      id: labId,
+      pesan: 'Informasi dan konfigurasi laboratorium berhasil disimpan.',
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      pesan: pesanGalatLab(error),
+    };
+  }
+}
+
+export async function ubahStatusLaboratorium(
+  db: Firestore,
+  labId: string,
+  isActive: boolean,
+): Promise<HasilAksiLab> {
+  const referensi = doc(db, KOLEKSI_LABS, labId);
+
+  try {
+    await updateDoc(referensi, {
+      isActive,
+      diperbaruiPada: serverTimestamp(),
+    });
+
+    return {
+      ok: true,
+      id: labId,
+      pesan: isActive
+        ? 'Laboratorium berhasil diaktifkan kembali.'
+        : 'Laboratorium berhasil dinonaktifkan.',
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      pesan: pesanGalatLab(error),
+    };
+  }
+}
