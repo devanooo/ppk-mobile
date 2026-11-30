@@ -1,19 +1,27 @@
 const admin = require('firebase-admin');
 
+const {
+  TIPE_NOTIFIKASI,
+  butuhPraktikan,
+  kunciNotifikasi,
+  susunPesanNotifikasi,
+} = require('../lib/notifikasi');
+const {
+  TIPE_TAGIHAN,
+  bolehPicuNotifikasi,
+  rencanaNotifikasiTagihan,
+} = require('../lib/notifikasi-tagihan');
+
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 const KOLEKSI_TOKEN = 'tokenPerangkat';
 const KOLEKSI_PERISTIWA = 'peristiwaNotifikasi';
+const KOLEKSI_TAGIHAN = 'tagihan';
+const KOLEKSI_PEMBAYARAN = 'pembayaran';
 const SALURAN_ANDROID = 'praktikum';
 const MAKS_UID_PER_KUERI = 30;
 const MAKS_PESAN_PER_KIRIM = 100;
 
-const TIPE_VALID = new Set([
-  'sesi-dibuka',
-  'jadwal-berubah',
-  'izin-diajukan',
-  'izin-disetujui',
-  'izin-ditolak',
-]);
+const TIPE_VALID = new Set(TIPE_NOTIFIKASI);
 
 function inisialisasiAdmin() {
   if (admin.apps.length > 0) return;
@@ -155,6 +163,96 @@ async function bersihkanToken(db, daftarToken) {
   await batch.commit();
 }
 
+async function tanganiNotifikasiTagihan({ res, db, tipe, tagihanId, pemanggil }) {
+  if (typeof tagihanId !== 'string' || !tagihanId) {
+    res.status(400).json({ pesan: 'tagihanId wajib untuk event tagihan.' });
+    return;
+  }
+
+  const tagihanDokumen = await db.collection(KOLEKSI_TAGIHAN).doc(tagihanId).get();
+  if (!tagihanDokumen.exists) {
+    res.status(404).json({ pesan: 'Tagihan tidak ditemukan.' });
+    return;
+  }
+
+  const tagihan = { ...tagihanDokumen.data(), id: tagihanId };
+
+  const sesiDokumen = await db.collection('sesi').doc(tagihan.sesiId).get();
+  const sesi = sesiDokumen.exists ? sesiDokumen.data() : {};
+
+  // Asprak pemilik sesi memicu `tagihan-baru`; praktikan pemilik tagihan memicu
+  // notifikasi pembayaran. Selain itu ditolak.
+  if (!bolehPicuNotifikasi({ tipe, tagihan, sesi, uid: pemanggil.uid })) {
+    res.status(403).json({ pesan: 'Tidak berhak memicu notifikasi ini.' });
+    return;
+  }
+
+  const kelasDokumen = sesi.kelasId
+    ? await db.collection('kelas').doc(sesi.kelasId).get()
+    : null;
+  const kelas = kelasDokumen && kelasDokumen.exists ? kelasDokumen.data() : {};
+
+  // `pembayaran-berhasil` dan `pembayaran-gagal` hanya boleh dipicu untuk
+  // pembayaran yang statusnya memang begitu, supaya notifikasi tidak bohong.
+  if (tipe === 'pembayaran-berhasil' || tipe === 'pembayaran-gagal') {
+    const harapan = tipe === 'pembayaran-berhasil' ? 'success' : 'failed';
+    const pembayaran = await db
+      .collection(KOLEKSI_PEMBAYARAN)
+      .where('tagihanId', '==', tagihanId)
+      .where('status', '==', harapan)
+      .limit(1)
+      .get();
+
+    if (pembayaran.empty) {
+      res.status(409).json({ pesan: 'Status pembayaran belum sesuai.' });
+      return;
+    }
+  }
+
+  const rencana = rencanaNotifikasiTagihan({ tipe, tagihan, kelas, sesi });
+  if (!rencana.ok) {
+    res.status(400).json({ pesan: rencana.pesan });
+    return;
+  }
+
+  const baru = await klaimPeristiwa(db, rencana.kunci);
+  if (!baru) {
+    res.status(200).json({ ok: true, dilewati: true });
+    return;
+  }
+
+  const token = await ambilToken(db, rencana.penerima);
+  if (token.length === 0) {
+    res.status(200).json({ ok: true, terkirim: 0 });
+    return;
+  }
+
+  const daftarPesan = token.map((alamat) => ({
+    to: alamat,
+    ...rencana.pesan,
+    sound: 'default',
+    channelId: SALURAN_ANDROID,
+    // Tujuan klik notifikasi: halaman denda atau riwayat pembayaran (DVN-25).
+    data: { tipe, tagihanId: rencana.referensiId },
+  }));
+
+  const tidakValid = [];
+
+  for (let i = 0; i < daftarPesan.length; i += MAKS_PESAN_PER_KIRIM) {
+    const bagian = daftarPesan.slice(i, i + MAKS_PESAN_PER_KIRIM);
+    const hasil = await kirimKeExpo(bagian);
+    tidakValid.push(...tokenTidakValid(hasil, bagian));
+  }
+
+  await bersihkanToken(db, tidakValid);
+
+  res.status(200).json({
+    ok: true,
+    terkirim: daftarPesan.length,
+    dibersihkan: tidakValid.length,
+  });
+}
+
 async function tangani(req, res) {
   if (req.method !== 'POST') {
     res.status(405).json({ pesan: 'Gunakan POST.' });
@@ -180,15 +278,26 @@ async function tangani(req, res) {
   }
 
   const badan = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
-  const { tipe, sesiId, praktikanId } = badan || {};
+  const { tipe, sesiId, praktikanId, tagihanId } = badan || {};
 
-  if (!TIPE_VALID.has(tipe) || typeof sesiId !== 'string' || !sesiId) {
+  if (!TIPE_VALID.has(tipe)) {
+    res.status(400).json({ pesan: 'Tipe tidak valid.' });
+    return;
+  }
+
+  // Tipe tagihan dan pembayaran tidak memakai sesiId dari klien: sesi dan kelas
+  // dibaca server dari dokumen tagihan, supaya klien tidak bisa mengarahkan
+  // notifikasi ke sesi atau praktikan lain.
+  if (TIPE_TAGIHAN.has(tipe)) {
+    return tanganiNotifikasiTagihan({ res, db, tipe, tagihanId, pemanggil });
+  }
+
+  if (typeof sesiId !== 'string' || !sesiId) {
     res.status(400).json({ pesan: 'Tipe atau sesiId tidak valid.' });
     return;
   }
 
-  const butuhPraktikan = tipe === 'izin-disetujui' || tipe === 'izin-ditolak';
-  if (butuhPraktikan && (typeof praktikanId !== 'string' || !praktikanId)) {
+  if (butuhPraktikan(tipe) && (typeof praktikanId !== 'string' || !praktikanId)) {
     res.status(400).json({ pesan: 'praktikanId wajib untuk event izin.' });
     return;
   }
