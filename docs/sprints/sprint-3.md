@@ -13,6 +13,8 @@
 | Status | Perencanaan, belum dimulai |
  
 Dokumen ini menjadi acuan pelaksanaan Sprint 3. Setiap perubahan scope, kontrak data, atau pembagian tugas harus disepakati PM dan dicatat sebelum dikerjakan.
+
+> **Catatan Sprint 4.** Dokumen ini disimpan sebagai riwayat Sprint 3. Untuk pekerjaan Sprint 4, ownership, arsitektur Firebase/Vercel, kontrak data tagihan/pembayaran, dan aturan denda mengikuti [`sprint-4.md`](sprint-4.md) serta [`../decisions/sprint-4-technical-decisions.md`](../decisions/sprint-4-technical-decisions.md). Pembagian tugas di bagian 6 tetap berlaku untuk Sprint 3 dan tidak dihapus.
  
 ## 2. Sprint Goal
  
