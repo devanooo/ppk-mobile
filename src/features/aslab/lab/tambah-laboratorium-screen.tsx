@@ -8,7 +8,7 @@ import {
   View,
 } from 'react-native';
 
-import { HomeButton, Screen } from '@/components/ui';
+import { Screen } from '@/components/ui';
 import { MaxContentWidth } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { HasilAksiLab, InputLaboratorium } from '@/lib/laboratorium';
@@ -19,14 +19,12 @@ type TambahLaboratoriumScreenProps = {
   onSimpan: (input: InputLaboratorium) => Promise<HasilAksiLab>;
   onBerhasil: (pesan: string, id?: string) => void;
   onKembali: () => void;
-  onBeranda: () => void;
 };
 
 export function TambahLaboratoriumScreen({
   onSimpan,
   onBerhasil,
   onKembali,
-  onBeranda,
 }: TambahLaboratoriumScreenProps) {
   const tema = useTheme();
 
@@ -46,41 +44,32 @@ export function TambahLaboratoriumScreen({
             className="w-full self-center"
             style={{ maxWidth: MaxContentWidth }}
           >
-            <View className="flex-row items-center justify-between gap-two pb-three">
-              <Pressable
-                accessibilityLabel="Kembali ke daftar laboratorium"
-                accessibilityRole="button"
-                onPress={onKembali}
-                className="min-h-touch flex-row items-center gap-one pr-two active:opacity-70"
-              >
-                <SymbolView
-                  name={{
-                    ios: 'chevron.left',
-                    android: 'arrow_back',
-                    web: 'arrow_back',
-                  }}
-                  size={20}
-                  tintColor={tema.primary}
-                />
-                <Text className="text-body font-medium text-primary">
-                  Daftar Lab
-                </Text>
-              </Pressable>
-
-              <HomeButton onPress={onBeranda} />
-            </View>
-
-            <View className="pb-four pt-one">
-              <Text
-                accessibilityRole="header"
-                className="text-title font-bold text-text"
-              >
-                Tambah Laboratorium
+            <Pressable
+              accessibilityLabel="Kembali ke daftar laboratorium"
+              accessibilityRole="button"
+              onPress={onKembali}
+              className="min-h-touch flex-row items-center gap-one self-start pb-three pr-two active:opacity-70"
+            >
+              <SymbolView
+                name={{
+                  ios: 'chevron.left',
+                  android: 'arrow_back',
+                  web: 'arrow_back',
+                }}
+                size={20}
+                tintColor={tema.primary}
+              />
+              <Text className="text-body font-medium text-primary">
+                Daftar Lab
               </Text>
-              <Text className="mt-one text-small text-textSecondary">
-                Isi data lokasi, koordinat, radius validasi presensi, serta aturan keterlambatan laboratorium.
-              </Text>
-            </View>
+            </Pressable>
+
+            <Text
+              accessibilityRole="header"
+              className="pb-four pt-one text-title font-bold text-text"
+            >
+              Tambah Laboratorium
+            </Text>
 
             <FormLaboratorium
               mode="tambah"

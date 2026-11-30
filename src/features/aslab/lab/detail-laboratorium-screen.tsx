@@ -15,7 +15,6 @@ import {
   BottomSheet,
   Card,
   EmptyState,
-  HomeButton,
   Screen,
   SectionHeader,
   Skeleton,
@@ -41,7 +40,6 @@ type DetailLaboratoriumScreenProps = {
   onSimpan: (input: InputLaboratorium) => Promise<HasilAksiLab>;
   onUbahStatus: (isActive: boolean) => Promise<HasilAksiLab>;
   onKembali: () => void;
-  onBeranda: () => void;
 };
 
 type BarisInfoProps = {
@@ -79,7 +77,6 @@ export function DetailLaboratoriumScreen({
   onSimpan,
   onUbahStatus,
   onKembali,
-  onBeranda,
 }: DetailLaboratoriumScreenProps) {
   const tema = useTheme();
   const [modeEdit, setModeEdit] = useState(false);
@@ -125,29 +122,25 @@ export function DetailLaboratoriumScreen({
             className="w-full self-center gap-four"
             style={{ maxWidth: MaxContentWidth }}
           >
-            <View className="flex-row items-center justify-between gap-two">
-              <Pressable
-                accessibilityLabel="Kembali ke daftar laboratorium"
-                accessibilityRole="button"
-                onPress={onKembali}
-                className="min-h-touch flex-row items-center gap-one pr-two active:opacity-70"
-              >
-                <SymbolView
-                  name={{
-                    ios: 'chevron.left',
-                    android: 'arrow_back',
-                    web: 'arrow_back',
-                  }}
-                  size={20}
-                  tintColor={tema.primary}
-                />
-                <Text className="text-body font-medium text-primary">
-                  Daftar Lab
-                </Text>
-              </Pressable>
-
-              <HomeButton onPress={onBeranda} />
-            </View>
+            <Pressable
+              accessibilityLabel="Kembali ke daftar laboratorium"
+              accessibilityRole="button"
+              onPress={onKembali}
+              className="min-h-touch flex-row items-center gap-one self-start pr-two active:opacity-70"
+            >
+              <SymbolView
+                name={{
+                  ios: 'chevron.left',
+                  android: 'arrow_back',
+                  web: 'arrow_back',
+                }}
+                size={20}
+                tintColor={tema.primary}
+              />
+              <Text className="text-body font-medium text-primary">
+                Daftar Lab
+              </Text>
+            </Pressable>
 
             {umpanBalik ? (
               <Banner
@@ -169,10 +162,7 @@ export function DetailLaboratoriumScreen({
                 <EmptyState
                   tone="gagal"
                   judul="Gagal memuat laboratorium"
-                  deskripsi={
-                    pesanGalat ??
-                    'Terjadi kendala saat mengambil detail laboratorium dari Firestore.'
-                  }
+                  deskripsi={pesanGalat ?? 'Gagal mengambil data dari Firestore.'}
                   aksi={{ label: 'Coba lagi', onPress: onCobaLagi }}
                 />
               </Card>
@@ -180,8 +170,8 @@ export function DetailLaboratoriumScreen({
               <Card tone="muted">
                 <EmptyState
                   judul="Laboratorium tidak ditemukan"
-                  deskripsi="Dokumen laboratorium tidak tersedia di Firestore."
-                  aksi={{ label: 'Kembali ke daftar', onPress: onKembali }}
+                  deskripsi="Data laboratorium tidak tersedia."
+                  aksi={{ label: 'Kembali', onPress: onKembali }}
                 />
               </Card>
             ) : (
@@ -193,7 +183,7 @@ export function DetailLaboratoriumScreen({
                       tone={lab.isActive ? 'success' : 'neutral'}
                     />
                     <Text className="text-caption font-semibold text-textSecondary">
-                      Kode: {lab.code}
+                      {lab.code}
                     </Text>
                   </View>
 
@@ -219,7 +209,7 @@ export function DetailLaboratoriumScreen({
                 ) : (
                   <>
                     <Card className="gap-two">
-                      <SectionHeader judul="Informasi Lokasi dan Koordinat" />
+                      <SectionHeader judul="Lokasi dan Koordinat" />
 
                       <BarisInfo
                         ikon={{
@@ -227,10 +217,10 @@ export function DetailLaboratoriumScreen({
                           android: 'domain',
                           web: 'domain',
                         }}
-                        label="Gedung dan lantai"
+                        label="Gedung"
                         nilai={
                           lab.floor !== null
-                            ? `${lab.building} (Lantai ${lab.floor})`
+                            ? `${lab.building} · Lt. ${lab.floor}`
                             : lab.building
                         }
                       />
@@ -241,7 +231,7 @@ export function DetailLaboratoriumScreen({
                           android: 'place',
                           web: 'place',
                         }}
-                        label="Koordinat (Latitude, Longitude)"
+                        label="Koordinat"
                         nilai={`${lab.latitude.toFixed(6)}, ${lab.longitude.toFixed(6)}`}
                       />
 
@@ -251,10 +241,10 @@ export function DetailLaboratoriumScreen({
                           android: 'verified',
                           web: 'verified',
                         }}
-                        label="Verifikasi titik ruangan"
+                        label="Titik ruangan"
                         nilai={
                           lab.roomCenterVerified
-                            ? 'Terverifikasi di pusat ruangan'
+                            ? 'Terverifikasi'
                             : 'Belum terverifikasi'
                         }
                       />
@@ -273,7 +263,7 @@ export function DetailLaboratoriumScreen({
                     </Card>
 
                     <Card className="gap-two">
-                      <SectionHeader judul="Konfigurasi Presensi dan Keterlambatan" />
+                      <SectionHeader judul="Aturan Presensi" />
 
                       <BarisInfo
                         ikon={{
@@ -281,7 +271,7 @@ export function DetailLaboratoriumScreen({
                           android: 'my_location',
                           web: 'my_location',
                         }}
-                        label="Cakupan lokasi presensi"
+                        label="Cakupan lokasi"
                         nilai={LABEL_CAKUPAN_LOKASI[lab.cakupanLokasi]}
                       />
 
@@ -291,7 +281,7 @@ export function DetailLaboratoriumScreen({
                           android: 'radar',
                           web: 'radar',
                         }}
-                        label="Radius validasi presensi"
+                        label="Radius presensi"
                         nilai={`${lab.radiusMeters} meter`}
                       />
 
@@ -301,8 +291,8 @@ export function DetailLaboratoriumScreen({
                           android: 'schedule',
                           web: 'schedule',
                         }}
-                        label="Batas toleransi keterlambatan"
-                        nilai={`${lab.batasKeterlambatanMenit} menit setelah sesi dimulai`}
+                        label="Batas keterlambatan"
+                        nilai={`${lab.batasKeterlambatanMenit} menit`}
                       />
                     </Card>
 
@@ -310,7 +300,7 @@ export function DetailLaboratoriumScreen({
                       <AppButton
                         fullWidth
                         variant="primary"
-                        label="Ubah Informasi dan Konfigurasi"
+                        label="Ubah Laboratorium"
                         onPress={() => {
                           setUmpanBalik(null);
                           setModeEdit(true);
@@ -323,7 +313,7 @@ export function DetailLaboratoriumScreen({
                         label={
                           lab.isActive
                             ? 'Nonaktifkan Laboratorium'
-                            : 'Aktifkan Kembali Laboratorium'
+                            : 'Aktifkan Kembali'
                         }
                         loading={memprosesStatus}
                         disabled={memprosesStatus}
@@ -338,17 +328,15 @@ export function DetailLaboratoriumScreen({
                   onClose={() => setSheetStatusTerbuka(false)}
                   judul={
                     lab.isActive
-                      ? 'Nonaktifkan laboratorium ini?'
-                      : 'Aktifkan kembali laboratorium ini?'
+                      ? 'Nonaktifkan laboratorium?'
+                      : 'Aktifkan kembali laboratorium?'
                   }
                   deskripsi={
                     lab.isActive
-                      ? 'Laboratorium nonaktif disembunyikan dari daftar lokasi aktif pada peta, namun seluruh riwayat kelas, sesi, dan tagihan tetap tersimpan.'
-                      : 'Laboratorium akan kembali aktif dan dapat dipilih untuk kegiatan praktikum.'
+                      ? 'Lab nonaktif tidak muncul di daftar aktif peta, riwayat data tetap tersimpan.'
+                      : 'Lab akan kembali aktif untuk kegiatan praktikum.'
                   }
-                  labelKonfirmasi={
-                    lab.isActive ? 'Nonaktifkan' : 'Aktifkan'
-                  }
+                  labelKonfirmasi={lab.isActive ? 'Nonaktifkan' : 'Aktifkan'}
                   bahaya={lab.isActive}
                   onKonfirmasi={() => void konfirmasiUbahStatus()}
                 />

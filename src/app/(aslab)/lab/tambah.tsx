@@ -1,7 +1,6 @@
 import { useRouter, type Href } from 'expo-router';
 
 import { TambahLaboratoriumScreen } from '@/features/aslab/lab/tambah-laboratorium-screen';
-import { berandaUntuk } from '@/features/auth/beranda';
 import { db } from '@/lib/firebase';
 import { buatLaboratorium } from '@/lib/laboratorium';
 import { useSession } from '@/store/session-store';
@@ -29,7 +28,6 @@ export default function TambahLaboratoriumRoute() {
         router.replace('/(aslab)/lab' as Href);
       }}
       onKembali={() => router.back()}
-      onBeranda={() => router.replace(berandaUntuk(user.peran))}
     />
   );
 }

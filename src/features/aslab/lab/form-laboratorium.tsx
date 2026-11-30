@@ -173,8 +173,8 @@ export function FormLaboratorium({
 
         {mode === 'tambah' ? (
           <TextField
-            label="Kode laboratorium"
-            placeholder="Contoh: LAB_B"
+            label="Kode lab"
+            placeholder="LAB_B"
             value={code}
             onChangeText={(nilai) => {
               setCode(nilai.toUpperCase());
@@ -182,12 +182,11 @@ export function FormLaboratorium({
             }}
             autoCapitalize="characters"
             maxLength={20}
-            helper="Huruf kapital, angka, atau garis bawah (2 sampai 20 karakter)."
           />
         ) : (
           <View>
             <Text className="mb-one text-caption text-textSecondary">
-              Kode laboratorium
+              Kode lab
             </Text>
             <View className="min-h-touch justify-center rounded-md bg-surfaceMuted px-twoHalf">
               <Text className="text-body font-semibold text-text">
@@ -198,8 +197,8 @@ export function FormLaboratorium({
         )}
 
         <TextField
-          label="Nama laboratorium"
-          placeholder="Contoh: Laboratorium Pemrograman B"
+          label="Nama lab"
+          placeholder="Laboratorium Pemrograman B"
           value={name}
           onChangeText={(nilai) => {
             setName(nilai);
@@ -209,8 +208,8 @@ export function FormLaboratorium({
         />
 
         <TextField
-          label="Gedung atau lokasi"
-          placeholder="Contoh: Gedung E Dekanat FSM"
+          label="Gedung"
+          placeholder="Gedung E Dekanat FSM"
           value={building}
           onChangeText={(nilai) => {
             setBuilding(nilai);
@@ -223,7 +222,7 @@ export function FormLaboratorium({
           <TextField
             className="flex-1"
             label="Lantai (opsional)"
-            placeholder="Contoh: 3"
+            placeholder="3"
             value={floor}
             onChangeText={(nilai) => {
               setFloor(nilai);
@@ -247,7 +246,7 @@ export function FormLaboratorium({
       </Card>
 
       <Card className="gap-three">
-        <SectionHeader judul="Koordinat dan Radius Presensi" />
+        <SectionHeader judul="Koordinat dan Radius" />
 
         <View className="flex-row gap-two">
           <TextField
@@ -276,7 +275,7 @@ export function FormLaboratorium({
         </View>
 
         <TextField
-          label="Radius validasi presensi (meter)"
+          label="Radius presensi (10–1000 m)"
           placeholder="30"
           value={radiusMeters}
           onChangeText={(nilai) => {
@@ -284,24 +283,18 @@ export function FormLaboratorium({
             setPesanGagal(null);
           }}
           inputMode="numeric"
-          helper="Jarak maksimum perangkat praktikan dari titik koordinat (10 sampai 1000 meter)."
         />
 
         <Pressable
-          accessibilityLabel="Titik pusat ruangan sudah diverifikasi"
+          accessibilityLabel="Titik pusat ruangan terverifikasi"
           accessibilityRole="switch"
           accessibilityState={{ checked: roomCenterVerified }}
           onPress={() => setRoomCenterVerified((sebelumnya) => !sebelumnya)}
           className="min-h-touch flex-row items-center justify-between gap-three rounded-md bg-surfaceMuted px-three py-two active:opacity-80"
         >
-          <View className="flex-1">
-            <Text className="text-body font-medium text-text">
-              Titik pusat ruangan terverifikasi
-            </Text>
-            <Text className="mt-half text-caption text-textSecondary">
-              Tandai bila koordinat sudah diukur langsung di ruangan laboratorium.
-            </Text>
-          </View>
+          <Text className="flex-1 text-body font-medium text-text">
+            Titik ruangan terverifikasi
+          </Text>
 
           <SymbolView
             name={{
@@ -320,11 +313,11 @@ export function FormLaboratorium({
       </Card>
 
       <Card className="gap-three">
-        <SectionHeader judul="Cakupan Lokasi dan Keterlambatan" />
+        <SectionHeader judul="Aturan Presensi" />
 
         <View>
           <Text className="mb-two text-caption text-textSecondary">
-            Cakupan lokasi presensi
+            Cakupan lokasi
           </Text>
           <FilterSelect
             label="Pilih cakupan lokasi"
@@ -336,13 +329,10 @@ export function FormLaboratorium({
               setPesanGagal(null);
             }}
           />
-          <Text className="mt-one text-caption text-textSecondary">
-            Menentukan apakah presensi praktikan wajib berada di dalam radius GPS laboratorium, area gedung, atau tanpa batas lokasi.
-          </Text>
         </View>
 
         <TextField
-          label="Batas keterlambatan (menit)"
+          label="Batas keterlambatan (0–120 menit)"
           placeholder="15"
           value={batasKeterlambatan}
           onChangeText={(nilai) => {
@@ -350,7 +340,6 @@ export function FormLaboratorium({
             setPesanGagal(null);
           }}
           inputMode="numeric"
-          helper="Toleransi waktu setelah sesi dimulai sebelum presensi dihitung terlambat (0 sampai 120 menit)."
         />
       </Card>
 
@@ -369,15 +358,13 @@ export function FormLaboratorium({
             menyimpan
               ? 'Menyimpan...'
               : mode === 'tambah'
-                ? 'Tambah Laboratorium'
+                ? 'Simpan Laboratorium'
                 : 'Simpan Perubahan'
           }
           loading={menyimpan}
           disabled={!kolomWajibTerisi || menyimpan}
           disabledReason={
-            !kolomWajibTerisi
-              ? 'Lengkapi kode, nama, gedung, koordinat, radius, dan batas keterlambatan terlebih dahulu.'
-              : undefined
+            !kolomWajibTerisi ? 'Lengkapi semua kolom wajib.' : undefined
           }
           onPress={tekanSimpan}
         />
@@ -396,8 +383,8 @@ export function FormLaboratorium({
       <BottomSheet
         visible={konfirmasiEditTerbuka}
         onClose={() => setKonfirmasiEditTerbuka(false)}
-        judul="Simpan perubahan laboratorium?"
-        deskripsi="Perubahan informasi lokasi, radius presensi, cakupan lokasi, dan batas keterlambatan akan langsung berlaku untuk pembacaan konfigurasi laboratorium ini."
+        judul="Simpan perubahan?"
+        deskripsi="Perubahan lokasi dan aturan presensi akan langsung diterapkan."
         labelKonfirmasi="Simpan"
         onKonfirmasi={() => {
           const hasil = susunInput();

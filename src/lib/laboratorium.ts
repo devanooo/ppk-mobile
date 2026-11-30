@@ -38,8 +38,8 @@ export type CakupanLokasiLab =
 export const CAKUPAN_LOKASI_BAWAAN: CakupanLokasiLab = 'radius-lab';
 
 export const LABEL_CAKUPAN_LOKASI: Record<CakupanLokasiLab, string> = {
-  'radius-lab': 'Dalam radius laboratorium',
-  'area-gedung': 'Area gedung perkuliahan',
+  'radius-lab': 'Dalam radius lab',
+  'area-gedung': 'Area gedung',
   'tanpa-batas': 'Tanpa batas lokasi',
 };
 

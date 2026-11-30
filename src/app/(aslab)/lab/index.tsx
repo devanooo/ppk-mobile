@@ -15,7 +15,6 @@ export default function LabAslabRoute() {
 
   return (
     <LabAslabScreen
-      user={user}
       daftarLab={data}
       status={status}
       pesanGalat={pesanGalat}

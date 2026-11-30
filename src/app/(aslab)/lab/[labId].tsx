@@ -2,7 +2,6 @@ import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 
 import { DetailLaboratoriumScreen } from '@/features/aslab/lab/detail-laboratorium-screen';
 import { useDetailLaboratorium } from '@/features/aslab/lab/use-laboratorium';
-import { berandaUntuk } from '@/features/auth/beranda';
 import { db } from '@/lib/firebase';
 import {
   perbaruiLaboratorium,
@@ -49,7 +48,6 @@ export default function DetailLaboratoriumRoute() {
         ubahStatusLaboratorium(db, labId, isActive)
       }
       onKembali={kembaliKeDaftar}
-      onBeranda={() => router.replace(berandaUntuk(user.peran))}
     />
   );
 }

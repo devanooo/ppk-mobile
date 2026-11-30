@@ -16,7 +16,6 @@ import {
   LABEL_CAKUPAN_LOKASI,
   type Laboratorium,
 } from '@/lib/laboratorium';
-import type { User } from '@/types';
 
 import { KerangkaTabAslab } from './kerangka-tab-aslab';
 
@@ -29,7 +28,6 @@ const OPSI_STATUS_LAB: { nilai: FilterStatusLab; label: string }[] = [
 ];
 
 type LabAslabScreenProps = {
-  user: User;
   daftarLab: Laboratorium[];
   status: 'memuat' | 'siap' | 'gagal';
   pesanGalat?: string;
@@ -39,7 +37,6 @@ type LabAslabScreenProps = {
 };
 
 export function LabAslabScreen({
-  user,
   daftarLab,
   status,
   pesanGalat,
@@ -69,10 +66,7 @@ export function LabAslabScreen({
   }, [daftarLab, filterStatus, kataKunci]);
 
   return (
-    <KerangkaTabAslab
-      judul="Laboratorium & Kelas"
-      subjudul={`Pengelolaan ruang, radius presensi, dan batas keterlambatan oleh ${user.nama}`}
-    >
+    <KerangkaTabAslab judul="Laboratorium">
       <View className="gap-three">
         <AppButton
           fullWidth
@@ -99,7 +93,7 @@ export function LabAslabScreen({
 
             {status === 'siap' ? (
               <Text className="text-caption text-textSecondary">
-                {terfilter.length} dari {daftarLab.length} laboratorium
+                {terfilter.length} dari {daftarLab.length} lab
               </Text>
             ) : null}
           </View>
@@ -118,19 +112,16 @@ export function LabAslabScreen({
           <Card tone="muted">
             <EmptyState
               tone="gagal"
-              judul="Gagal memuat daftar laboratorium"
-              deskripsi={
-                pesanGalat ??
-                'Terjadi kendala saat membaca koleksi laboratorium dari Firestore.'
-              }
+              judul="Gagal memuat laboratorium"
+              deskripsi={pesanGalat ?? 'Gagal mengambil data dari Firestore.'}
               aksi={{ label: 'Coba lagi', onPress: onCobaLagi }}
             />
           </Card>
         ) : daftarLab.length === 0 ? (
           <Card tone="muted">
             <EmptyState
-              judul="Belum ada data laboratorium"
-              deskripsi="Tambahkan laboratorium pertama untuk mengatur titik koordinat, radius validasi presensi, serta batas keterlambatan."
+              judul="Belum ada laboratorium"
+              deskripsi="Tambahkan laboratorium untuk mengatur lokasi dan presensi."
               ikon={
                 <SymbolView
                   name={{
@@ -147,10 +138,10 @@ export function LabAslabScreen({
         ) : terfilter.length === 0 ? (
           <Card tone="muted">
             <EmptyState
-              judul="Tidak ada laboratorium yang cocok"
-              deskripsi="Ubah kata kunci pencarian atau filter status untuk menampilkan laboratorium lain."
+              judul="Tidak ditemukan"
+              deskripsi="Ubah kata kunci atau filter status."
               aksi={{
-                label: 'Reset pencarian',
+                label: 'Reset',
                 onPress: () => {
                   setKataKunci('');
                   setFilterStatus('semua');
@@ -201,7 +192,7 @@ export function LabAslabScreen({
                         numberOfLines={1}
                       >
                         {lab.floor !== null
-                          ? `${lab.building} · Lantai ${lab.floor}`
+                          ? `${lab.building} · Lt. ${lab.floor}`
                           : lab.building}
                       </Text>
                     </View>
@@ -217,8 +208,7 @@ export function LabAslabScreen({
                         tintColor={tema.textSecondary}
                       />
                       <Text className="flex-1 text-small text-textSecondary">
-                        {LABEL_CAKUPAN_LOKASI[lab.cakupanLokasi]} · Radius{' '}
-                        {lab.radiusMeters} m
+                        {lab.radiusMeters} m · {LABEL_CAKUPAN_LOKASI[lab.cakupanLokasi]}
                       </Text>
                     </View>
 
@@ -233,7 +223,7 @@ export function LabAslabScreen({
                         tintColor={tema.textSecondary}
                       />
                       <Text className="flex-1 text-small text-textSecondary">
-                        Batas keterlambatan {lab.batasKeterlambatanMenit} menit
+                        Batas telat {lab.batasKeterlambatanMenit} menit
                       </Text>
                     </View>
                   </View>
