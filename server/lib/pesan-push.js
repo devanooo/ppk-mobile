@@ -7,7 +7,7 @@
 // Gambar harus URL publik: perangkat mengunduhnya sendiri, aset lokal di server
 // tidak pernah sampai ke perangkat.
 
-const JALUR_LOGO = '/assets/logo-praktikumku.png';
+const JALUR_LOGO = '/api/assets/logo-praktikumku.png';
 
 /**
  * URL logo PraktikumKU yang bisa diakses perangkat.
