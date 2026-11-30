@@ -1,3 +1,4 @@
+
 rules_version = '2';
 
 service cloud.firestore {
@@ -82,21 +83,81 @@ service cloud.firestore {
     }
 
     // -----------------------------------------------------------------------
-    // Referensi labs yang sudah ada. Dokumen labs tidak dibuat ulang oleh seed.
+    // Laboratorium (labs)
     // -----------------------------------------------------------------------
 
     match /labs/{labId} {
-      allow get, list: if masuk();
-      allow create, update, delete: if false;
+      function dataLabValid(data) {
+        return data.code is string
+          && data.code.size() >= 2
+          && data.code.size() <= 20
+          && data.name is string
+          && data.name.size() > 0
+          && data.building is string
+          && data.building.size() > 0
+          && (data.floor == null || data.floor is number)
+          && data.location is latlng
+          && data.radiusMeters is number
+          && data.radiusMeters >= 10
+          && data.radiusMeters <= 1000
+          && data.cakupanLokasi in ['radius-lab', 'area-gedung', 'tanpa-batas']
+          && data.batasKeterlambatanMenit is number
+          && data.batasKeterlambatanMenit >= 0
+          && data.batasKeterlambatanMenit <= 120
+          && data.plusCode is string
+          && (!('pointType' in data) || data.pointType is string)
+          && data.roomCenterVerified is bool
+          && (!('isActive' in data) || data.isActive is bool);
+      }
 
-      // Relasi many-to-many: labs/{labId}/mataKuliah/{mataKuliahId}
+      allow get, list: if masuk();
+
+      allow create: if aslab()
+        && request.resource.data.keys().hasAll([
+          'code', 'name', 'building', 'floor', 'location',
+          'radiusMeters', 'cakupanLokasi', 'batasKeterlambatanMenit',
+          'plusCode', 'pointType', 'roomCenterVerified', 'isActive',
+          'dibuatPada', 'diperbaruiPada'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'code', 'name', 'building', 'floor', 'location',
+          'radiusMeters', 'cakupanLokasi', 'batasKeterlambatanMenit',
+          'plusCode', 'pointType', 'roomCenterVerified', 'isActive',
+          'dibuatPada', 'diperbaruiPada'
+        ])
+        && dataLabValid(request.resource.data)
+        && request.resource.data.pointType is string
+        && request.resource.data.isActive == true
+        && request.resource.data.dibuatPada == request.time
+        && request.resource.data.diperbaruiPada == request.time;
+
+      allow update: if aslab()
+        && request.resource.data.diperbaruiPada == request.time
+        && (
+          (
+            request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['isActive', 'diperbaruiPada'])
+            && request.resource.data.isActive is bool
+          )
+          || (
+            request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly([
+                'name', 'building', 'floor', 'location',
+                'radiusMeters', 'cakupanLokasi', 'batasKeterlambatanMenit',
+                'plusCode', 'roomCenterVerified', 'diperbaruiPada'
+              ])
+            && request.resource.data.code == resource.data.code
+            && dataLabValid(request.resource.data)
+          )
+        );
+
+      allow delete: if false;
+
       match /mataKuliah/{mataKuliahId} {
         allow read: if masuk();
         allow write: if false;
       }
 
-      // Penugasan Aslab pada lab dan mata kuliah.
-      // Penulisan dilakukan oleh Admin SDK/importer atau proses backend tepercaya.
       match /penugasanAslab/{penugasanId} {
         allow read: if masuk()
           && (aslab() || asprak());
@@ -105,7 +166,7 @@ service cloud.firestore {
     }
 
     // -----------------------------------------------------------------------
-    // Mata kuliah dan relasi balik ke labs.
+    // Mata kuliah dan relasi balik ke labs
     // -----------------------------------------------------------------------
 
     match /mataKuliah/{mataKuliahId} {
@@ -120,8 +181,6 @@ service cloud.firestore {
 
     // -----------------------------------------------------------------------
     // Profil pengguna
-    // Dokumen users menggunakan UID Firebase Authentication sebagai document ID.
-    // Profil Asprak/Aslab dibuat melalui Admin SDK, bukan registrasi mandiri.
     // -----------------------------------------------------------------------
 
     match /users/{userId} {
@@ -138,8 +197,6 @@ service cloud.firestore {
         && (asprak() || aslab())
         && resource.data.peran == 'praktikan';
 
-      // Registrasi mandiri hanya untuk praktikan.
-      // Akun Asprak dan Aslab dibuat oleh Admin SDK/importer.
       allow create: if masuk()
         && request.auth.uid == userId
         && request.resource.data.keys().hasAll(
@@ -157,7 +214,6 @@ service cloud.firestore {
           /databases/$(database)/documents/nomorInduk/$(request.resource.data.nomorInduk)
         ).data.uid == request.auth.uid;
 
-      // Pengguna hanya boleh mengubah nama. Role dan NIM tidak dapat diubah.
       allow update: if masuk()
         && request.auth.uid == userId
         && request.resource.data.diff(resource.data).affectedKeys()
@@ -171,7 +227,7 @@ service cloud.firestore {
     }
 
     // -----------------------------------------------------------------------
-    // Indeks unik NIM untuk registrasi mandiri praktikan.
+    // Indeks unik NIM
     // -----------------------------------------------------------------------
 
     match /nomorInduk/{nim} {
@@ -191,7 +247,7 @@ service cloud.firestore {
     }
 
     // -----------------------------------------------------------------------
-    // Token perangkat dan log pengiriman notifikasi.
+    // Token perangkat dan log pengiriman notifikasi
     // -----------------------------------------------------------------------
 
     match /tokenPerangkat/{token} {
@@ -222,16 +278,31 @@ service cloud.firestore {
 
     // -----------------------------------------------------------------------
     // Kelas
-    // Satu kelas memiliki satu mata kuliah, satu lab utama, satu Aslab pengelola,
-    // daftar peserta, serta subcollection penugasanAsprak.
     // -----------------------------------------------------------------------
 
     match /kelas/{kelasId} {
-      allow get, list: if masuk()
+      allow get: if masuk()
         && (
           aslabPengelolaKelas(kelasId)
           || (asprak() && asprakDitugaskan(kelasId))
           || (praktikan() && request.auth.uid in resource.data.pesertaIds)
+        );
+
+      allow list: if masuk()
+        && (
+          (
+            aslab()
+            && resource.data.aslabId == request.auth.uid
+            && resource.data.mataKuliahId == profil(request.auth.uid).mataKuliahId
+          )
+          || (
+            asprak()
+            && resource.data.asistenId == request.auth.uid
+          )
+          || (
+            praktikan()
+            && request.auth.uid in resource.data.pesertaIds
+          )
         );
 
       allow create: if aslab()
@@ -252,8 +323,6 @@ service cloud.firestore {
         && request.resource.data.pesertaIds is list
         && request.resource.data.asistenId is string;
 
-      // Aslab pengelola dapat memperbarui penempatan kelas dan daftar peserta.
-      // Mata kuliah dan Aslab pengelola tidak dapat diganti melalui update biasa.
       allow update: if aslabPengelolaKelas(kelasId)
         && request.resource.data.aslabId == resource.data.aslabId
         && request.resource.data.mataKuliahId == resource.data.mataKuliahId
@@ -269,9 +338,6 @@ service cloud.firestore {
 
       allow delete: if false;
 
-      // Penugasan Asprak: document ID harus UID Asprak agar dapat diperiksa
-      // langsung oleh Rules. Riwayat penugasan dipertahankan dengan status nonaktif,
-      // bukan menghapus dokumen penugasan.
       match /penugasanAsprak/{asprakUid} {
         function kelasInduk() {
           return get(/databases/$(database)/documents/kelas/$(kelasId)).data;
@@ -323,8 +389,6 @@ service cloud.firestore {
 
     // -----------------------------------------------------------------------
     // Sesi
-    // Sesi menyimpan labId sendiri sebagai lokasi aktual sesi.
-    // Kelas pengganti dapat memakai labId berbeda tanpa mengubah kelas induk.
     // -----------------------------------------------------------------------
 
     match /sesi/{sesiId} {
@@ -334,10 +398,19 @@ service cloud.firestore {
         ).data;
       }
 
-      allow get, list: if masuk()
+      allow get: if masuk()
         && (
           aslabPengelolaKelas(resource.data.kelasId)
           || (asprak() && asprakDitugaskan(resource.data.kelasId))
+          || (praktikan()
+            && request.auth.uid in kelasSesi().pesertaIds)
+        );
+
+      allow list: if masuk()
+        && (
+          aslabPengelolaKelas(resource.data.kelasId)
+          || (asprak()
+            && resource.data.asistenId == request.auth.uid)
           || (praktikan()
             && request.auth.uid in kelasSesi().pesertaIds)
         );
@@ -370,8 +443,10 @@ service cloud.firestore {
 
       allow delete: if false;
 
-      // Presensi: praktikan hanya dapat membuat presensi miliknya sendiri
-      // ketika sesi dibuka dan ia terdaftar sebagai peserta kelas.
+      // ---------------------------------------------------------------------
+      // Presensi
+      // ---------------------------------------------------------------------
+
       match /presensi/{praktikanId} {
         function sesiInduk() {
           return get(
@@ -409,10 +484,11 @@ service cloud.firestore {
         allow read: if masuk()
           && (
             request.auth.uid == praktikanId
-            || (operatorSesi())
+            || operatorSesi()
             || aslabPengelolaKelas(sesiInduk().kelasId)
           );
 
+        // Presensi normal oleh praktikan.
         allow create: if praktikan()
           && request.auth.uid == praktikanId
           && request.resource.data.keys().hasAll(['praktikanId', 'waktu'])
@@ -422,10 +498,34 @@ service cloud.firestore {
           && sesiInduk().status == 'dibuka'
           && request.auth.uid in kelasInduk().pesertaIds;
 
+        // Presensi khusus ketika Asprak menyetujui izin.
+        allow create: if operatorSesi()
+          && praktikanId in kelasInduk().pesertaIds
+          && request.resource.data.keys().hasAll([
+            'praktikanId', 'statusKehadiran'
+          ])
+          && request.resource.data.keys().hasOnly([
+            'praktikanId', 'statusKehadiran'
+          ])
+          && request.resource.data.praktikanId == praktikanId
+          && request.resource.data.statusKehadiran == 'excused-absence'
+          && getAfter(
+            /databases/$(database)/documents/sesi/$(sesiId)/izin/$(praktikanId)
+          ).data.praktikanId == praktikanId
+          && getAfter(
+            /databases/$(database)/documents/sesi/$(sesiId)/izin/$(praktikanId)
+          ).data.status == 'disetujui'
+          && getAfter(
+            /databases/$(database)/documents/sesi/$(sesiId)/izin/$(praktikanId)
+          ).data.diputuskanOleh == request.auth.uid;
+
         allow update, delete: if false;
       }
 
-      // Izin: pengajuan oleh praktikan, pemeriksaan oleh Asprak yang ditugaskan.
+      // ---------------------------------------------------------------------
+      // Izin
+      // ---------------------------------------------------------------------
+
       match /izin/{praktikanId} {
         function sesiInduk() {
           return get(
@@ -471,7 +571,6 @@ service cloud.firestore {
           && sesiInduk().status != 'ditutup'
           && request.auth.uid in kelasInduk().pesertaIds;
 
-        // Hasil klasifikasi AI oleh pemilik, keputusan akhir oleh Asprak.
         allow update: if (
           request.auth.uid == praktikanId
           && praktikan()
@@ -492,9 +591,6 @@ service cloud.firestore {
       }
     }
 
-    // Denda dan pembayaran belum diberi izin akses client pada Rules ini.
-    // Tetap tertutup oleh default-deny sampai schema final, alur Midtrans,
-    // dan validasi backend/webhook ditetapkan. Jangan membuka akses tulis
-    // pembayaran langsung dari client.
+    // Denda dan pembayaran tetap tertutup oleh default-deny.
   }
 }
