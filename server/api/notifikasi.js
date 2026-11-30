@@ -11,6 +11,7 @@ const {
   bolehPicuNotifikasi,
   rencanaNotifikasiTagihan,
 } = require('../lib/notifikasi-tagihan');
+const { buatPesanPush, urlLogoPraktikumku } = require('../lib/pesan-push');
 
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 const KOLEKSI_TOKEN = 'tokenPerangkat';
@@ -227,14 +228,17 @@ async function tanganiNotifikasiTagihan({ res, db, tipe, tagihanId, pemanggil })
     return;
   }
 
-  const daftarPesan = token.map((alamat) => ({
-    to: alamat,
-    ...rencana.pesan,
-    sound: 'default',
-    channelId: SALURAN_ANDROID,
-    // Tujuan klik notifikasi: halaman denda atau riwayat pembayaran (DVN-25).
-    data: { tipe, tagihanId: rencana.referensiId },
-  }));
+  const urlAset = urlLogoPraktikumku(process.env.EXPO_PUBLIC_ASET_URL);
+
+  const daftarPesan = token.map((alamat) =>
+    buatPesanPush({
+      token: alamat,
+      judul: rencana.pesan.title,
+      isi: rencana.pesan.body,
+      data: { tipe, tagihanId: rencana.referensiId },
+      urlAset,
+    }),
+  );
 
   const tidakValid = [];
 
@@ -423,13 +427,17 @@ async function tangani(req, res) {
     return;
   }
 
-  const daftarPesan = token.map((alamat) => ({
-    to: alamat,
-    ...isi,
-    sound: 'default',
-    channelId: SALURAN_ANDROID,
-    data: { tipe, sesiId },
-  }));
+  const urlAset = urlLogoPraktikumku(process.env.EXPO_PUBLIC_ASET_URL);
+
+  const daftarPesan = token.map((alamat) =>
+    buatPesanPush({
+      token: alamat,
+      judul: isi.title,
+      isi: isi.body,
+      data: { tipe, sesiId },
+      urlAset,
+    }),
+  );
 
   const tidakValid = [];
 
