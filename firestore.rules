@@ -82,12 +82,78 @@ service cloud.firestore {
     }
 
     // -----------------------------------------------------------------------
-    // Referensi labs yang sudah ada. Dokumen labs tidak dibuat ulang oleh seed.
+    // Laboratorium (labs)
+    // Dibaca oleh seluruh pengguna terautentikasi; pembuatan, konfigurasi
+    // lokasi/radius/keterlambatan, serta perubahan status aktif dikelola Aslab.
     // -----------------------------------------------------------------------
 
     match /labs/{labId} {
+      function dataLabValid(data) {
+        return data.code is string
+          && data.code.size() >= 2
+          && data.code.size() <= 20
+          && data.name is string
+          && data.name.size() > 0
+          && data.building is string
+          && data.building.size() > 0
+          && (data.floor == null || data.floor is number)
+          && data.location is latlng
+          && data.radiusMeters is number
+          && data.radiusMeters >= 10
+          && data.radiusMeters <= 1000
+          && data.cakupanLokasi in ['radius-lab', 'area-gedung', 'tanpa-batas']
+          && data.batasKeterlambatanMenit is number
+          && data.batasKeterlambatanMenit >= 0
+          && data.batasKeterlambatanMenit <= 120
+          && data.plusCode is string
+          && (!('pointType' in data) || data.pointType is string)
+          && data.roomCenterVerified is bool
+          && (!('isActive' in data) || data.isActive is bool);
+      }
+
       allow get, list: if masuk();
-      allow create, update, delete: if false;
+
+      allow create: if aslab()
+        && request.resource.data.keys().hasAll([
+          'code', 'name', 'building', 'floor', 'location',
+          'radiusMeters', 'cakupanLokasi', 'batasKeterlambatanMenit',
+          'plusCode', 'pointType', 'roomCenterVerified', 'isActive',
+          'dibuatPada', 'diperbaruiPada'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'code', 'name', 'building', 'floor', 'location',
+          'radiusMeters', 'cakupanLokasi', 'batasKeterlambatanMenit',
+          'plusCode', 'pointType', 'roomCenterVerified', 'isActive',
+          'dibuatPada', 'diperbaruiPada'
+        ])
+        && dataLabValid(request.resource.data)
+        && request.resource.data.pointType is string
+        && request.resource.data.isActive == true
+        && request.resource.data.dibuatPada == request.time
+        && request.resource.data.diperbaruiPada == request.time;
+
+      allow update: if aslab()
+        && request.resource.data.diperbaruiPada == request.time
+        && (
+          (
+            request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['isActive', 'diperbaruiPada'])
+            && request.resource.data.isActive is bool
+          )
+          || (
+            request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly([
+                'name', 'building', 'floor', 'location',
+                'radiusMeters', 'cakupanLokasi', 'batasKeterlambatanMenit',
+                'plusCode', 'roomCenterVerified', 'diperbaruiPada'
+              ])
+            && request.resource.data.code == resource.data.code
+            && dataLabValid(request.resource.data)
+          )
+        );
+
+      // Soft delete memakai isActive = false agar riwayat kelas/sesi/tagihan aman.
+      allow delete: if false;
 
       // Relasi many-to-many: labs/{labId}/mataKuliah/{mataKuliahId}
       match /mataKuliah/{mataKuliahId} {
