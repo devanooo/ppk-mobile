@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react';
 import type { Firestore } from 'firebase/firestore';
 
@@ -14,33 +15,57 @@ type HasilKelas = {
   pesanGalat?: string;
 };
 
+type StateKelas = {
+  db: Firestore | null;
+  asistenId: string | undefined;
+  hasil: HasilKelas;
+};
+
 export function useKelasAsisten(
   db: Firestore | null,
   asistenId: string | undefined,
 ): HasilKelas {
-  const [hasil, setHasil] = useState<HasilKelas>({
-    kelas: [],
-    status: 'memuat',
+  const [state, setState] = useState<StateKelas>({
+    db: null,
+    asistenId: undefined,
+    hasil: {
+      kelas: [],
+      status: 'memuat',
+    },
   });
 
   useEffect(() => {
     if (!db || !asistenId) return;
 
-    return dengarkanKelasAsisten(db, asistenId, (data) => {
-      if (data.ok) {
-        setHasil({
-          kelas: data.data,
-          status: 'siap',
-        });
-        return;
-      }
+    let aktif = true;
 
-      setHasil({
-        kelas: [],
-        status: 'gagal',
-        pesanGalat: data.pesan,
-      });
-    });
+    const berhentiDengar = dengarkanKelasAsisten(
+      db,
+      asistenId,
+      (data) => {
+        if (!aktif) return;
+
+        setState({
+          db,
+          asistenId,
+          hasil: data.ok
+            ? {
+                kelas: data.data,
+                status: 'siap',
+              }
+            : {
+                kelas: [],
+                status: 'gagal',
+                pesanGalat: data.pesan,
+              },
+        });
+      },
+    );
+
+    return () => {
+      aktif = false;
+      berhentiDengar();
+    };
   }, [db, asistenId]);
 
   if (!db || !asistenId) {
@@ -51,5 +76,12 @@ export function useKelasAsisten(
     };
   }
 
-  return hasil;
+  if (state.db !== db || state.asistenId !== asistenId) {
+    return {
+      kelas: [],
+      status: 'memuat',
+    };
+  }
+
+  return state.hasil;
 }

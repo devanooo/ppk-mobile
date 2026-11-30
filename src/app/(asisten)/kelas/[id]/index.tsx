@@ -1,3 +1,4 @@
+
 import { router, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
@@ -19,18 +20,28 @@ import {
 } from '@/features/asisten/use-sesi-asisten';
 import { useTheme } from '@/hooks/use-theme';
 import { db } from '@/lib/firebase';
-import { hapusSesi } from '@/lib/sesi';
+import { bukaSesi, tutupSesi } from '@/lib/sesi';
 import { useSession } from '@/store/session-store';
 
 export default function KelolaSesiRoute() {
-  const { id, pesan: pesanParam, jenis: jenisParam } = useLocalSearchParams<{
+  const {
+    id,
+    pesan: pesanParam,
+    jenis: jenisParam,
+  } = useLocalSearchParams<{
     id: string;
     pesan?: string;
     jenis?: 'sukses' | 'gagal';
   }>();
+
   const kelasId = Array.isArray(id) ? id[0] : id;
-  const pesanAwal = Array.isArray(pesanParam) ? pesanParam[0] : pesanParam;
-  const jenisAwal = Array.isArray(jenisParam) ? jenisParam[0] : jenisParam;
+  const pesanAwal = Array.isArray(pesanParam)
+    ? pesanParam[0]
+    : pesanParam;
+  const jenisAwal = Array.isArray(jenisParam)
+    ? jenisParam[0]
+    : jenisParam;
+
   const { user } = useSession();
   const tema = useTheme();
 
@@ -48,9 +59,12 @@ export default function KelolaSesiRoute() {
     (item) => item.kelasId === kelasId,
   );
 
-  const [menghapus, setMenghapus] = useState(false);
+  const [sesiDiprosesId, setSesiDiprosesId] =
+    useState<string | null>(null);
   const [pesan, setPesan] = useState(pesanAwal ?? '');
-  const jenisPesan: 'sukses' | 'gagal' = jenisAwal ?? 'sukses';
+
+  const jenisPesan: 'sukses' | 'gagal' =
+    jenisAwal ?? 'sukses';
 
   function kembali() {
     router.replace('/(asisten)/kelas');
@@ -58,56 +72,27 @@ export default function KelolaSesiRoute() {
 
   function bukaTambah() {
     setPesan('');
+
     router.push({
       pathname: '/(asisten)/kelas/[id]/tambah',
       params: { id: kelasId },
     });
   }
 
-  function bukaEdit(item: SesiAsisten) {
-    setPesan('');
-    router.push({
-      pathname: '/(asisten)/kelas/[id]/edit/[sesiId]',
-      params: { id: kelasId, sesiId: item.id },
-    });
-  }
+  async function prosesBukaSesi(item: SesiAsisten) {
+    if (!asistenId || sesiDiprosesId) return;
 
-  function konfirmasiHapusSesi(item: SesiAsisten) {
-    if (!asistenId) return;
-
-    Alert.alert(
-      'Hapus Sesi',
-      'Yakin ingin menghapus sesi ini? Sesi hanya dapat dihapus jika belum dibuka dan belum memiliki data presensi atau pengajuan izin.',
-      [
-        {
-          text: 'Batal',
-          style: 'cancel',
-        },
-        {
-          text: 'Hapus',
-          style: 'destructive',
-          onPress: () => {
-            void prosesHapusSesi(item);
-          },
-        },
-      ],
-    );
-  }
-
-  async function prosesHapusSesi(item: SesiAsisten) {
-    if (!asistenId) return;
-
-    setMenghapus(true);
+    setSesiDiprosesId(item.id);
 
     try {
-      const hasil = await hapusSesi({
+      const hasil = await bukaSesi({
         db,
         sesiId: item.id,
         asistenId,
       });
 
       if (!hasil.ok) {
-        Alert.alert('Gagal menghapus sesi', hasil.pesan);
+        Alert.alert('Gagal membuka sesi', hasil.pesan);
         return;
       }
 
@@ -115,10 +100,60 @@ export default function KelolaSesiRoute() {
     } catch {
       Alert.alert(
         'Gagal',
-        'Terjadi kesalahan saat menghapus sesi. Silakan coba lagi.',
+        'Terjadi kesalahan saat membuka sesi. Silakan coba lagi.',
       );
     } finally {
-      setMenghapus(false);
+      setSesiDiprosesId(null);
+    }
+  }
+
+  async function prosesTutupSesi(item: SesiAsisten) {
+    if (!asistenId || sesiDiprosesId) return;
+
+    Alert.alert(
+      'Tutup Sesi',
+      'Yakin ingin menutup sesi praktikum ini?',
+      [
+        {
+          text: 'Batal',
+          style: 'cancel',
+        },
+        {
+          text: 'Tutup Sesi',
+          style: 'destructive',
+          onPress: () => {
+            void konfirmasiTutupSesi(item);
+          },
+        },
+      ],
+    );
+  }
+
+  async function konfirmasiTutupSesi(item: SesiAsisten) {
+    if (!asistenId || sesiDiprosesId) return;
+
+    setSesiDiprosesId(item.id);
+
+    try {
+      const hasil = await tutupSesi({
+        db,
+        sesiId: item.id,
+        asistenId,
+      });
+
+      if (!hasil.ok) {
+        Alert.alert('Gagal menutup sesi', hasil.pesan);
+        return;
+      }
+
+      Alert.alert('Berhasil', hasil.pesan);
+    } catch {
+      Alert.alert(
+        'Gagal',
+        'Terjadi kesalahan saat menutup sesi. Silakan coba lagi.',
+      );
+    } finally {
+      setSesiDiprosesId(null);
     }
   }
 
@@ -144,6 +179,20 @@ export default function KelolaSesiRoute() {
     );
   }
 
+  if (hasilKelas.status === 'gagal') {
+    return (
+      <Screen>
+        <EmptyState
+          judul="Kelas gagal dimuat"
+          deskripsi={
+            hasilKelas.pesanGalat ??
+            'Terjadi kesalahan saat mengambil data kelas.'
+          }
+        />
+      </Screen>
+    );
+  }
+
   if (!kelas) {
     return (
       <Screen>
@@ -163,7 +212,10 @@ export default function KelolaSesiRoute() {
   }
 
   return (
-    <Screen backgroundClassName="bg-backgroundElement" padded={false}>
+    <Screen
+      backgroundClassName="bg-backgroundElement"
+      padded={false}
+    >
       <View
         className="w-full flex-1 self-center"
         style={{ maxWidth: MaxContentWidth }}
@@ -269,16 +321,16 @@ export default function KelolaSesiRoute() {
           ListFooterComponent={
             daftarSesi.length > 0 ? (
               <Text className="mt-two text-small text-textSecondary">
-                Sesi yang sudah dibuka tidak dapat diedit atau dihapus.
+                Sesi yang sudah dibuka tidak dapat dibuka kembali.
               </Text>
             ) : undefined
           }
           renderItem={({ item }) => (
             <KartuSesi
               lab={item.lab}
-              menghapus={menghapus}
-              onEdit={() => bukaEdit(item)}
-              onHapus={() => konfirmasiHapusSesi(item)}
+              memproses={sesiDiprosesId === item.id}
+              onBuka={() => void prosesBukaSesi(item)}
+              onTutup={() => void prosesTutupSesi(item)}
               sesi={item}
             />
           )}

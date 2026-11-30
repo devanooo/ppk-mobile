@@ -5,18 +5,11 @@ import { SymbolView } from 'expo-symbols';
 import { FloatingTabBar } from '@/components/ui';
 import { useTabBarLayout } from '@/hooks/use-tab-bar-layout';
 
-/**
- * Bar hanya tampil di layar utama tab. Layar detail memakai seluruh tinggi
- * layar, jadi bar disembunyikan agar tombol aksi di bawah tidak tertutup pill.
- */
 export default function AsistenLayout() {
   const { layarUtama, sceneStyle } = useTabBarLayout();
 
   function TabBarAsisten(props: BottomTabBarProps) {
-    if (!layarUtama) {
-      return null;
-    }
-
+    if (!layarUtama) return null;
     return <FloatingTabBar {...props} />;
   }
 
@@ -46,6 +39,19 @@ export default function AsistenLayout() {
           tabBarIcon: ({ color }) => (
             <SymbolView
               name={{ ios: 'person.3', android: 'groups' }}
+              tintColor={color}
+            />
+          ),
+        }}
+      />
+
+      <Tabs.Screen
+        name="map"
+        options={{
+          title: 'Map',
+          tabBarIcon: ({ color }) => (
+            <SymbolView
+              name={{ ios: 'map', android: 'map', web: 'map' }}
               tintColor={color}
             />
           ),

@@ -1,10 +1,10 @@
+
 import { SymbolView } from 'expo-symbols';
 import type { ReactNode } from 'react';
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 
 import {
-  Card,
   EmptyState,
   Screen,
   Skeleton,
@@ -24,7 +24,6 @@ import {
 import { useTheme } from '@/hooks/use-theme';
 
 import type { SesiAsisten } from './use-sesi-asisten';
-import { useRouter } from 'expo-router';
 
 type JadwalAsistenScreenProps = {
   sesi: SesiAsisten[];
@@ -88,7 +87,6 @@ export function JadwalAsistenScreen({
           showsVerticalScrollIndicator={false}
           ListHeaderComponent={
             <BagianAtas
-              adaSesi={sesiTerpilih.length > 0}
               hariStrip={hariStrip}
               onPilihTanggal={setTanggalPilihan}
               profil={profil}
@@ -124,13 +122,11 @@ function BagianAtas({
   tanggalDipilih,
   onPilihTanggal,
   profil,
-  adaSesi,
 }: {
   hariStrip: string[];
   tanggalDipilih: string;
   onPilihTanggal: (tanggal: string) => void;
   profil?: ReactNode;
-  adaSesi: boolean;
 }) {
   return (
     <View className="px-three pt-three">
@@ -147,7 +143,7 @@ function BagianAtas({
           <LoncengNotifikasi />
           <View className="rounded-pill bg-backgroundSelected px-two py-one">
             <Text className="text-caption font-medium text-primary">
-              Asisten
+              Asprak
             </Text>
           </View>
           {profil}
@@ -170,10 +166,6 @@ function BagianAtas({
         hari={hariStrip}
         onPilih={onPilihTanggal}
       />
-
-      <KartuPeta />
-
-      {adaSesi ? <View className="mt-four h-half bg-border" /> : null}
     </View>
   );
 }
@@ -256,55 +248,6 @@ function StripTanggal({
     </View>
   );
 }
-
-
-function KartuPeta() {
-  const theme = useTheme();
-  const router = useRouter();
-
-  return (
-    <Pressable
-      onPress={() => router.push('/maps')}
-      accessibilityRole="button"
-      accessibilityLabel="Buka Peta Laboratorium"
-    >
-      <Card className="mt-three" tone="muted">
-        <View className="flex-row items-center gap-three">
-          <SymbolView
-            name={{
-              ios: 'mappin.and.ellipse',
-              android: 'location_on',
-              web: 'location_on',
-            }}
-            size={28}
-            tintColor={theme.primary}
-          />
-
-          <View className="flex-1">
-            <Text className="text-body font-semibold text-primary">
-              Peta Laboratorium
-            </Text>
-
-            <Text className="mt-half text-small text-textSecondary">
-              Lihat lokasi dan aktivitas laboratorium
-            </Text>
-          </View>
-
-          <SymbolView
-            name={{
-              ios: 'chevron.right',
-              android: 'chevron_right',
-              web: 'chevron_right',
-            }}
-            size={22}
-            tintColor={theme.primary}
-          />
-        </View>
-      </Card>
-    </Pressable>
-  );
-}
-
 
 function KondisiKosong({
   status,

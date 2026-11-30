@@ -1,3 +1,4 @@
+
 import { useEffect, useMemo, useState } from 'react';
 import type { Firestore } from 'firebase/firestore';
 
@@ -18,20 +19,31 @@ type HasilHook = {
   pesanGalat?: string;
 };
 
+type StateSesi = {
+  db: Firestore | null;
+  asistenId: string | undefined;
+  daftarSesi: SesiFirestore[];
+  daftarKelas: Kelas[];
+  statusSesi: StatusMuat;
+  statusKelas: StatusMuat;
+  pesanGalat?: string;
+};
+
 export function useSesiAsisten(
   db: Firestore | null,
   asistenId: string | undefined,
 ): HasilHook {
-  const [daftarSesi, setDaftarSesi] = useState<SesiFirestore[]>([]);
-  const [daftarKelas, setDaftarKelas] = useState<Kelas[]>([]);
-  const [statusSesi, setStatusSesi] = useState<StatusMuat>('memuat');
-  const [statusKelas, setStatusKelas] = useState<StatusMuat>('memuat');
-  const [pesanGalat, setPesanGalat] = useState<string>();
+  const [state, setState] = useState<StateSesi>({
+    db: null,
+    asistenId: undefined,
+    daftarSesi: [],
+    daftarKelas: [],
+    statusSesi: 'memuat',
+    statusKelas: 'memuat',
+  });
 
   useEffect(() => {
-    if (!db || !asistenId) {
-      return;
-    }
+    if (!db || !asistenId) return;
 
     let aktif = true;
 
@@ -41,13 +53,28 @@ export function useSesiAsisten(
       (hasil) => {
         if (!aktif) return;
 
-        if (hasil.ok) {
-          setDaftarSesi(hasil.data);
-          setStatusSesi('siap');
-        } else {
-          setStatusSesi('gagal');
-          setPesanGalat(hasil.pesan);
-        }
+        setState((sebelumnya) => ({
+          ...(sebelumnya.db === db &&
+          sebelumnya.asistenId === asistenId
+            ? sebelumnya
+            : {
+                db,
+                asistenId,
+                daftarSesi: [],
+                daftarKelas: [],
+                statusSesi: 'memuat' as const,
+                statusKelas: 'memuat' as const,
+              }),
+          ...(hasil.ok
+            ? {
+                daftarSesi: hasil.data,
+                statusSesi: 'siap' as const,
+              }
+            : {
+                statusSesi: 'gagal' as const,
+                pesanGalat: hasil.pesan,
+              }),
+        }));
       },
     );
 
@@ -57,13 +84,28 @@ export function useSesiAsisten(
       (hasil) => {
         if (!aktif) return;
 
-        if (hasil.ok) {
-          setDaftarKelas(hasil.data);
-          setStatusKelas('siap');
-        } else {
-          setStatusKelas('gagal');
-          setPesanGalat(hasil.pesan);
-        }
+        setState((sebelumnya) => ({
+          ...(sebelumnya.db === db &&
+          sebelumnya.asistenId === asistenId
+            ? sebelumnya
+            : {
+                db,
+                asistenId,
+                daftarSesi: [],
+                daftarKelas: [],
+                statusSesi: 'memuat' as const,
+                statusKelas: 'memuat' as const,
+              }),
+          ...(hasil.ok
+            ? {
+                daftarKelas: hasil.data,
+                statusKelas: 'siap' as const,
+              }
+            : {
+                statusKelas: 'gagal' as const,
+                pesanGalat: hasil.pesan,
+              }),
+        }));
       },
     );
 
@@ -74,12 +116,17 @@ export function useSesiAsisten(
     };
   }, [db, asistenId]);
 
+  const stateSesuaiAkun =
+    state.db === db && state.asistenId === asistenId;
+
   const sesi = useMemo(() => {
+    if (!stateSesuaiAkun) return [];
+
     const kelasById = new Map(
-      daftarKelas.map((kelas) => [kelas.id, kelas]),
+      state.daftarKelas.map((kelas) => [kelas.id, kelas]),
     );
 
-    return daftarSesi
+    return state.daftarSesi
       .map((item): SesiAsisten | null => {
         const kelas = kelasById.get(item.kelasId);
 
@@ -98,7 +145,11 @@ export function useSesiAsisten(
           `${b.tanggal}T${b.jamMulai}`,
         ),
       );
-  }, [daftarSesi, daftarKelas]);
+  }, [
+    stateSesuaiAkun,
+    state.daftarKelas,
+    state.daftarSesi,
+  ]);
 
   if (!db || !asistenId) {
     return {
@@ -108,18 +159,28 @@ export function useSesiAsisten(
     };
   }
 
-  if (statusSesi === 'gagal' || statusKelas === 'gagal') {
+  if (!stateSesuaiAkun) {
+    return {
+      sesi: [],
+      status: 'memuat',
+    };
+  }
+
+  if (
+    state.statusSesi === 'gagal' ||
+    state.statusKelas === 'gagal'
+  ) {
     return {
       sesi: [],
       status: 'gagal',
-      pesanGalat: pesanGalat ?? 'Gagal memuat jadwal.',
+      pesanGalat: state.pesanGalat ?? 'Gagal memuat jadwal.',
     };
   }
 
   return {
     sesi,
     status:
-      statusSesi === 'siap' && statusKelas === 'siap'
+      state.statusSesi === 'siap' && state.statusKelas === 'siap'
         ? 'siap'
         : 'memuat',
   };

@@ -1,3 +1,4 @@
+
 import { Text, View } from 'react-native';
 
 import { AppButton, StatusBadge } from '@/components/ui';
@@ -8,16 +9,11 @@ import type { SesiAsisten } from './use-sesi-asisten';
 type KartuSesiProps = {
   sesi: SesiAsisten;
   lab: string;
-  menghapus: boolean;
-  onEdit: () => void;
-  onHapus: () => void;
+  memproses: boolean;
+  onBuka: () => void;
+  onTutup: () => void;
 };
 
-/**
- * Referensi 11 memakai kuning untuk sesi yang sedang dibuka dan abu netral
- * untuk sesi terjadwal atau tertutup. Peta tone ini lokal supaya badge di
- * layar lain tidak ikut berubah.
- */
 const BADGE: Record<
   SesiAsisten['status'],
   { label: string; tone: 'warning' | 'neutral' }
@@ -30,15 +26,12 @@ const BADGE: Record<
 export function KartuSesi({
   sesi,
   lab,
-  menghapus,
-  onEdit,
-  onHapus,
+  memproses,
+  onBuka,
+  onTutup,
 }: KartuSesiProps) {
-  const bisaDiubah = sesi.status === 'belum-dibuka';
   const badge = BADGE[sesi.status];
 
-  // `background` membuat kartu lebih terang dari tombol di dalamnya, sesuai
-  // referensi 11. Tone `muted` pada `Card` terlalu dekat dengan tombol.
   return (
     <View className="rounded-lg bg-background p-three">
       <View className="flex-row items-start justify-between gap-two">
@@ -50,32 +43,35 @@ export function KartuSesi({
       </View>
 
       <Text className="mt-one text-small text-textSecondary">
-        {sesi.jamMulai}–{sesi.jamSelesai} · {lab}
+        {sesi.namaKelas} · {sesi.jamMulai}–{sesi.jamSelesai}
       </Text>
 
-      <View className="mt-three flex-row gap-two">
-        <View className="flex-1">
+      <Text className="mt-one text-small text-textSecondary">
+        Laboratorium: {lab}
+      </Text>
+
+      {sesi.status === 'belum-dibuka' ? (
+        <View className="mt-three">
           <AppButton
-            className="rounded-pill bg-backgroundSelected"
-            disabled={!bisaDiubah || menghapus}
-            label="Edit"
-            onPress={onEdit}
-            size="sm"
-            variant="ghost"
+            fullWidth
+            disabled={memproses}
+            label={memproses ? 'Memproses...' : 'Buka Sesi'}
+            onPress={onBuka}
           />
         </View>
+      ) : null}
 
-        <View className="flex-1">
+      {sesi.status === 'dibuka' ? (
+        <View className="mt-three">
           <AppButton
-            className="rounded-pill bg-backgroundSelected"
-            disabled={!bisaDiubah || menghapus}
-            label={menghapus ? 'Menghapus...' : 'Hapus'}
-            onPress={onHapus}
-            size="sm"
+            fullWidth
+            disabled={memproses}
+            label={memproses ? 'Memproses...' : 'Tutup Sesi'}
+            onPress={onTutup}
             variant="danger"
           />
         </View>
-      </View>
+      ) : null}
     </View>
   );
 }
