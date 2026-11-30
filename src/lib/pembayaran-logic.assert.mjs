@@ -7,7 +7,9 @@
 import {
   PESAN_PEMBAYARAN,
   bacaResponsPembayaran,
+  labelStatusPembayaran,
   urlPembayaranSah,
+  urutkanPembayaran,
 } from './pembayaran-aturan.ts';
 
 let jumlah = 0;
@@ -73,5 +75,48 @@ pastikan(
 );
 pastikan(urlPembayaranSah({}) === null, 'tanpa redirect_url ditolak');
 pastikan(urlPembayaranSah(null) === null, 'badan null ditolak');
+
+console.log(`OK ${jumlah} pemeriksaan pembayaran`);
+
+// =========================================================
+// DVN-26: tampilan status pembayaran dan urutan riwayat
+// =========================================================
+
+// Setiap status kontrak punya label yang bisa dibaca pengguna.
+pastikan(
+  labelStatusPembayaran('pending').toLowerCase().includes('menunggu'),
+  'pending berlabel menunggu',
+);
+pastikan(
+  labelStatusPembayaran('success').toLowerCase().includes('berhasil'),
+  'success berlabel berhasil',
+);
+pastikan(
+  labelStatusPembayaran('failed').toLowerCase().includes('gagal'),
+  'failed berlabel gagal',
+);
+
+// Status di luar kontrak tidak menampilkan teks kosong.
+const asing = labelStatusPembayaran('status-asing');
+pastikan(typeof asing === 'string' && asing.length > 0, 'status asing tetap berlabel');
+pastikan(asing !== labelStatusPembayaran('success'), 'status asing tidak menyamar berhasil');
+
+// Riwayat diurutkan terbaru lebih dulu, tidak bergantung urutan Firestore.
+const daftar = [
+  { id: 'a', dibuatPada: new Date('2026-11-01T00:00:00Z') },
+  { id: 'c', dibuatPada: new Date('2026-11-30T00:00:00Z') },
+  { id: 'b', dibuatPada: new Date('2026-11-15T00:00:00Z') },
+];
+const urut = urutkanPembayaran(daftar);
+pastikan(urut[0].id === 'c', 'terbaru lebih dulu');
+pastikan(urut[1].id === 'b', 'urutan tengah benar');
+pastikan(urut[2].id === 'a', 'terlama terakhir');
+
+// Tidak mengubah array masukan (listener Firestore bisa memakai ulang).
+pastikan(daftar[0].id === 'a', 'array masukan tidak dimutasi');
+
+// Daftar kosong tidak melempar error.
+pastikan(urutkanPembayaran([]).length === 0, 'daftar kosong aman');
+pastikan(urutkanPembayaran(undefined).length === 0, 'undefined aman');
 
 console.log(`OK ${jumlah} pemeriksaan pembayaran`);

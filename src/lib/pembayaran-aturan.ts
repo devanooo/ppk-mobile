@@ -59,3 +59,56 @@ export function urlPembayaranSah(badan: ResponsSnap | null): string | null {
 
   return tujuan;
 }
+
+/**
+ * Label status pembayaran untuk ditampilkan (DVN-26).
+ *
+ * AC DVN-12/26: status tampil dan tidak hanya dibedakan lewat warna. Status di
+ * luar kontrak tetap berlabel, bukan kosong, supaya layar tidak menampilkan
+ * chip tanpa teks bila backend mengirim nilai yang belum dikenal.
+ */
+export function labelStatusPembayaran(status: string): string {
+  switch (status) {
+    case 'pending':
+      return 'Menunggu pembayaran';
+    case 'success':
+      return 'Pembayaran berhasil';
+    case 'failed':
+      return 'Pembayaran gagal';
+    default:
+      return `Status: ${status}`;
+  }
+}
+
+/** Timestamp Firestore atau Date menjadi millis untuk pengurutan. */
+function millis(nilai: unknown): number {
+  if (nilai instanceof Date) return nilai.getTime();
+  if (
+    nilai &&
+    typeof (nilai as { toDate?: unknown }).toDate === 'function'
+  ) {
+    return (nilai as { toDate: () => Date }).toDate().getTime();
+  }
+  if (typeof nilai === 'number') return nilai;
+
+  return 0;
+}
+
+export type BarisPembayaran = { id: string; dibuatPada?: unknown };
+
+/**
+ * Mengurutkan riwayat pembayaran terbaru lebih dulu (DVN-26).
+ *
+ * Firestore hanya menjamin urutan pada query dengan `orderBy`; hasil listener
+ * berubah urutan, jadi pengurutan ulang dilakukan di klien tanpa memutasi
+ * array milik snapshot.
+ */
+export function urutkanPembayaran<T extends BarisPembayaran>(
+  daftar?: readonly T[] | null,
+): T[] {
+  if (!daftar || daftar.length === 0) return [];
+
+  return [...daftar].sort(
+    (a, b) => millis(b.dibuatPada) - millis(a.dibuatPada),
+  );
+}
