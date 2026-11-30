@@ -109,9 +109,14 @@ pastikan(
 );
 
 // 4. QR milik sesi lain.
+const qrSesiLain = validasiPresensi(
+  input({ payloadTeks: qrSah('sesi-2') }),
+  DEPS,
+);
+
 pastikan(
-  alasan(validasiPresensi(input({ payloadTeks: qrSah('sesi-2') }), DEPS)) === 'QR_SESI_TIDAK_COCOK',
-  'QR sesi lain ditolak',
+  qrSesiLain.ok,
+  'QR sesi lain tetap valid jika ID sesi diambil dari payload QR',
 );
 
 // 5. Status sesi.

@@ -71,7 +71,8 @@ export interface SesiFirestore {
 
 export interface PresensiFirestore {
   praktikanId: string;
-  waktu: Timestamp;
+  waktu?: Timestamp;
+  statusKehadiran?: 'excused-absence';
 }
 
 // =========================================================
