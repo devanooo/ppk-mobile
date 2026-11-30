@@ -1,0 +1,31 @@
+# Untuk deploy dari root repo (Root Directory project = `server`).
+#
+# Vercel mengunggah seluruh direktori, dan `ios/Pods` berisi ribuan symlink
+# xcframework yang ditolak Vercel ("not a valid symlink"). Yang dibutuhkan
+# hanya isi `server/`, jadi sisanya dikecualikan.
+
+# Build native Expo — tidak pernah dipakai server.
+ios/
+android/
+dist/
+.expo/
+
+# Dependency root — hanya `server/package.json` yang dipakai Vercel.
+node_modules/
+server/node_modules/
+
+# Artefak lokal dan kredensial.
+.vercel/
+.env
+.env.*
+*.log
+.DS_Store
+
+# Berkas kerja yang tidak perlu diunggah.
+# `assets/` TIDAK dikecualikan: `server/api/assets/logo-praktikumku.png.js`
+# membacanya sebagai gambar notifikasi.
+docs/
+tests/
+scripts/
+data/
+session-*/

@@ -84,6 +84,8 @@ service cloud.firestore {
 
     // -----------------------------------------------------------------------
     // Laboratorium (labs)
+    // Dibaca oleh seluruh pengguna terautentikasi; pembuatan, konfigurasi
+    // lokasi/radius/keterlambatan, serta perubahan status aktif dikelola Aslab.
     // -----------------------------------------------------------------------
 
     match /labs/{labId} {
@@ -151,6 +153,7 @@ service cloud.firestore {
           )
         );
 
+      // Soft delete memakai isActive = false agar riwayat kelas/sesi/tagihan aman.
       allow delete: if false;
 
       match /mataKuliah/{mataKuliahId} {

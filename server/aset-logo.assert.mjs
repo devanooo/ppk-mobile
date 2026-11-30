@@ -64,7 +64,7 @@ pastikan(res._kode === 405, 'POST ditolak 405');
 // Jalur logo yang dirujuk modul pesan-push harus sama dengan endpoint ini.
 const { JALUR_LOGO } = require('./lib/pesan-push.js');
 pastikan(
-  JALUR_LOGO === '/assets/logo-praktikumku.png',
+  JALUR_LOGO === '/api/assets/logo-praktikumku.png',
   'jalur di pesan-push sama dengan endpoint',
 );
 
