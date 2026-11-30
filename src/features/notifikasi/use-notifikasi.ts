@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 
+import { pasangHandlerKlikNotifikasi } from '@/features/notifikasi/klik-notifikasi';
 import { db } from '@/lib/firebase';
 import {
   ambilTokenPerangkat,
@@ -15,6 +16,10 @@ import {
  */
 export function useNotifikasi(userId: string | null): void {
   const tokenAktif = useRef<string | null>(null);
+
+  // Handler klik dipasang tanpa menunggu login: notifikasi bisa diklik sebelum
+  // sesi Firebase selesai dipulihkan.
+  useEffect(() => pasangHandlerKlikNotifikasi(), []);
 
   useEffect(() => {
     if (Platform.OS === 'web' || !userId) return;
