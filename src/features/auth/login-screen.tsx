@@ -127,7 +127,7 @@ export function LoginScreen({
                   Masuk
                 </Text>
                 <Text className="mt-two text-authBody text-loginMuted">
-                  Masuk dengan akun praktikan atau asisten laboratorium.
+                  Masuk dengan akun praktikan, asprak, atau aslab.
                 </Text>
               </View>
 

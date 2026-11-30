@@ -12,6 +12,8 @@ import type {
   SesiFirestore,
   PresensiFirestore,
   IzinFirestore,
+  TagihanFirestore,
+  PembayaranFirestore,
 } from '@/types/firestore';
 
 /**
@@ -54,3 +56,11 @@ export const presensiConverter =
 // Converter subcollection izin
 export const izinConverter =
   buatKonverter<IzinFirestore>();
+
+// Converter collection tagihan
+export const tagihanConverter =
+  buatKonverter<TagihanFirestore>();
+
+// Converter collection pembayaran
+export const pembayaranConverter =
+  buatKonverter<PembayaranFirestore>();

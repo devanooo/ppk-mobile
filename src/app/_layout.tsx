@@ -59,6 +59,10 @@ function NavigasiAkar() {
       <Stack.Protected guard={user?.peran === 'asprak'} redirectTo={beranda}>
         <Stack.Screen name="(asisten)" />
       </Stack.Protected>
+
+      <Stack.Protected guard={user?.peran === 'aslab'} redirectTo={beranda}>
+        <Stack.Screen name="(aslab)" />
+      </Stack.Protected>
     </Stack>
   );
 }

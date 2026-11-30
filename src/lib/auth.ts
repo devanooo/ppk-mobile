@@ -18,7 +18,7 @@ import { auth, db } from '@/lib/firebase';
 import { userConverter } from '@/lib/konversi';
 import { validasiNim } from '@/lib/validasi';
 
-import type { User } from '@/types';
+import type { Peran, User } from '@/types';
 import type { UserFirestore } from '@/types/firestore';
 
 export type HasilAuth =
@@ -46,6 +46,10 @@ function pesanError(error: unknown): string {
     error === null ||
     !('code' in error)
   ) {
+    if (error instanceof Error && error.message) {
+      return error.message;
+    }
+
     return 'Terjadi kesalahan. Silakan coba kembali.';
   }
 
@@ -80,6 +84,14 @@ function pesanError(error: unknown): string {
 
 // ========================================
 // USER CONVERTER
+
+function adalahPeranValid(nilai: unknown): nilai is Peran {
+  return (
+    nilai === 'praktikan' ||
+    nilai === 'asprak' ||
+    nilai === 'aslab'
+  );
+}
 
 function konversiUser(
   uid: string,
@@ -116,10 +128,15 @@ export async function ambilProfil(
     );
   }
 
-  return konversiUser(
-    pengguna.uid,
-    snapshot.data(),
-  );
+  const data = snapshot.data();
+
+  if (!adalahPeranValid(data.peran)) {
+    throw new Error(
+      'Peran akun tidak dikenali. Hubungi administrator laboratorium.',
+    );
+  }
+
+  return konversiUser(pengguna.uid, data);
 }
 
 // ========================================
