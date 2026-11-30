@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react';
 import {
   collection,
@@ -46,6 +47,11 @@ type DataKelas = {
   lab: string;
 };
 
+type DataPresensiRiwayat = {
+  waktu: Date | null;
+  dikecualikan: boolean;
+};
+
 const HASIL_MEMUAT: HasilRiwayat = {
   riwayat: [],
   praktikum: [],
@@ -81,7 +87,9 @@ function bacaStatusIzin(nilai: unknown): StatusIzinFirestore {
 function tentukanStatus(
   waktu: Date | null,
   izin: StatusIzinFirestore | null,
+  dikecualikan: boolean,
 ): StatusKehadiran {
+  if (dikecualikan) return 'izin';
   if (waktu) return 'hadir';
   if (izin === 'disetujui' || izin === 'menunggu') return 'izin';
   return 'tidak-hadir';
@@ -159,13 +167,13 @@ export function useRiwayatKehadiran(
     let daftarKelas = new Map<string, DataKelas>();
     let daftarSesi: SesiFirestore[] = [];
 
-    const waktuPresensi = new Map<string, Date | null>();
+    const dataPresensi = new Map<string, DataPresensiRiwayat>();
     const presensiSiap = new Set<string>();
     const listenerPresensi = new Map<string, () => void>();
 
     const izinPerSesi = new Map<
       string,
-    { status: StatusIzinFirestore; alasan?: string } | null
+      { status: StatusIzinFirestore; alasan?: string } | null
     >();
     const izinSiap = new Set<string>();
     const listenerIzin = new Map<string, () => void>();
@@ -193,10 +201,13 @@ export function useRiwayatKehadiran(
 
         if (!kelas) continue;
 
-        const waktu = waktuPresensi.get(sesi.id) ?? null;
+        const presensi = dataPresensi.get(sesi.id);
+        const waktu = presensi?.waktu ?? null;
+        const dikecualikan = presensi?.dikecualikan ?? false;
         const dataIzin = izinPerSesi.get(sesi.id) ?? null;
         const izin = dataIzin?.status ?? null;
-        const adaRiwayat = waktu !== null || izin !== null;
+        const adaRiwayat =
+          waktu !== null || dikecualikan || izin !== null;
 
         if (!adaRiwayat && !sesiSudahBerakhir(sesi, sekarang)) {
           continue;
@@ -209,7 +220,7 @@ export function useRiwayatKehadiran(
             lab: kelas.lab,
           },
           waktu,
-          status: tentukanStatus(waktu, izin),
+          status: tentukanStatus(waktu, izin, dikecualikan),
           izin: izin ?? undefined,
           alasanIzin: dataIzin?.alasan,
           minggu: mingguPerSesi.get(sesi.id) ?? 1,
@@ -292,7 +303,7 @@ export function useRiwayatKehadiran(
           if (!idSesiAktif.has(sesiId)) {
             hentikan();
             listenerPresensi.delete(sesiId);
-            waktuPresensi.delete(sesiId);
+            dataPresensi.delete(sesiId);
             presensiSiap.delete(sesiId);
           }
         }
@@ -319,12 +330,15 @@ export function useRiwayatKehadiran(
               (snapshot) => {
                 if (berhenti) return;
 
-                waktuPresensi.set(
-                  sesi.id,
-                  snapshot.exists()
-                    ? ubahWaktu(snapshot.data()?.waktu)
-                    : null,
-                );
+                const data = snapshot.exists()
+                  ? snapshot.data()
+                  : null;
+
+                dataPresensi.set(sesi.id, {
+                  waktu: ubahWaktu(data?.waktu),
+                  dikecualikan:
+                    data?.statusKehadiran === 'excused-absence',
+                });
 
                 presensiSiap.add(sesi.id);
                 perbaruiRiwayat();
@@ -383,7 +397,7 @@ export function useRiwayatKehadiran(
       }
 
       listenerPresensi.clear();
-      waktuPresensi.clear();
+      dataPresensi.clear();
       presensiSiap.clear();
       listenerIzin.clear();
       izinPerSesi.clear();

@@ -31,10 +31,22 @@ export default function DetailSesiPraktikanRoute() {
     router.replace('/(praktikan)/jadwal');
   }
 
+  function lihatPeta() {
+    const labId = hasil.sesi?.labId;
+
+    if (!labId) return;
+
+    router.push({
+      pathname: '/maps',
+      params: { labId },
+    });
+  }
+
   return (
     <DetailSesiScreen
       onAjukanIzin={() => router.push('/(praktikan)/izin/ajukan')}
       onKembali={kembali}
+      onLihatPeta={hasil.sesi?.labId ? lihatPeta : undefined}
       onScanQr={() =>
         router.push({
           pathname: '/(praktikan)/jadwal/pindai',
@@ -44,6 +56,7 @@ export default function DetailSesiPraktikanRoute() {
       profil={<MenuProfilPraktikan />}
       sesi={hasil.sesi}
       status={hasil.status}
+      statusKehadiran={hasil.statusKehadiran}
       pesanGalat={hasil.pesanGalat}
       waktuHadir={hasil.waktuHadir}
     />

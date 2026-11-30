@@ -9,6 +9,7 @@ import {
 import {
   dengarkanPresensiSaya,
   type HasilMuatPresensiSaya,
+  type StatusKehadiranPresensi,
 } from '@/lib/presensi';
 import {
   dengarkanSesiById,
@@ -26,6 +27,7 @@ type StatusMuat = 'memuat' | 'siap' | 'gagal';
 type HasilDetailSesi = {
   sesi: DetailSesiPraktikan | null;
   waktuHadir?: Date;
+  statusKehadiran?: StatusKehadiranPresensi;
   status: StatusMuat;
   pesanGalat?: string;
 };
@@ -37,6 +39,8 @@ export function useDetailSesiPraktikan(
 ): HasilDetailSesi {
   const [sesi, setSesi] = useState<DetailSesiPraktikan | null>(null);
   const [waktuHadir, setWaktuHadir] = useState<Date | undefined>();
+  const [statusKehadiran, setStatusKehadiran] =
+    useState<StatusKehadiranPresensi | undefined>();
   const [status, setStatus] = useState<StatusMuat>('memuat');
   const [pesanGalat, setPesanGalat] = useState<string>();
 
@@ -63,6 +67,7 @@ export function useDetailSesiPraktikan(
       if (!dataSesi) {
         setSesi(null);
         setStatus('siap');
+        setPesanGalat(undefined);
         return;
       }
 
@@ -105,6 +110,7 @@ export function useDetailSesiPraktikan(
         namaKelas = '';
         lab = '';
         setWaktuHadir(undefined);
+        setStatusKehadiran(undefined);
 
         if (!dataSesi) {
           kelasSiap = true;
@@ -144,7 +150,13 @@ export function useDetailSesiPraktikan(
               return;
             }
 
-            setWaktuHadir(hasilPresensi.data ?? undefined);
+            setWaktuHadir(
+              hasilPresensi.data?.waktu ?? undefined,
+            );
+            setStatusKehadiran(
+              hasilPresensi.data?.statusKehadiran,
+            );
+
             presensiSiap = true;
             perbaruiStatus();
           },
@@ -163,6 +175,7 @@ export function useDetailSesiPraktikan(
   return {
     sesi,
     waktuHadir,
+    statusKehadiran,
     status,
     pesanGalat,
   };
