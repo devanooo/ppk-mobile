@@ -5,9 +5,11 @@ export type StatusSesi = 'belum-dibuka' | 'dibuka' | 'ditutup';
 export type User = {
   id: string;
   nama: string;
-  /** NIM untuk praktikan, NIP untuk asisten. */
+  /** NIM untuk praktikan, nomor identitas untuk asprak/aslab. */
   nomorInduk: string;
   peran: Peran;
+  /** Diisi khusus untuk peran 'aslab'. */
+  mataKuliahId?: string;
 };
 
 export type Sesi = {

@@ -87,7 +87,48 @@ service cloud.firestore {
 
     match /labs/{labId} {
       allow get, list: if masuk();
-      allow create, update, delete: if false;
+      allow create, delete: if false;
+      allow update: if aslab()
+        && exists(
+          /databases/$(database)/documents/labs/$(labId)/penugasanAslab/$(request.auth.uid)
+        )
+        && get(
+          /databases/$(database)/documents/labs/$(labId)/penugasanAslab/$(request.auth.uid)
+        ).data.status == 'aktif'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'name',
+          'building',
+          'floor',
+          'location',
+          'radiusMeters',
+          'cakupanLokasiPresensi',
+          'batasKeterlambatanMenit',
+          'jamMinimalBukaSesi',
+          'jamMaksimalBukaSesi',
+          'diperbaruiPada'
+        ])
+        && (
+          !('radiusMeters' in request.resource.data)
+          || (
+            request.resource.data.radiusMeters is number
+            && request.resource.data.radiusMeters > 0
+            && request.resource.data.radiusMeters <= 5000
+          )
+        )
+        && (
+          !('batasKeterlambatanMenit' in request.resource.data)
+          || (
+            request.resource.data.batasKeterlambatanMenit is int
+            && request.resource.data.batasKeterlambatanMenit >= 0
+          )
+        )
+        && (
+          !('cakupanLokasiPresensi' in request.resource.data)
+          || request.resource.data.cakupanLokasiPresensi in [
+            'dalam-radius',
+            'bebas-lokasi'
+          ]
+        );
 
       // Relasi many-to-many: labs/{labId}/mataKuliah/{mataKuliahId}
       match /mataKuliah/{mataKuliahId} {
@@ -128,15 +169,15 @@ service cloud.firestore {
       allow get: if masuk()
         && (
           request.auth.uid == userId
-          || (
-            (asprak() || aslab())
-            && resource.data.peran == 'praktikan'
-          )
+          || (asprak() && resource.data.peran == 'praktikan')
+          || (aslab() && resource.data.peran in ['praktikan', 'asprak'])
         );
 
       allow list: if masuk()
-        && (asprak() || aslab())
-        && resource.data.peran == 'praktikan';
+        && (
+          (asprak() && resource.data.peran == 'praktikan')
+          || (aslab() && resource.data.peran in ['praktikan', 'asprak'])
+        );
 
       // Registrasi mandiri hanya untuk praktikan.
       // Akun Asprak dan Aslab dibuat oleh Admin SDK/importer.
@@ -187,7 +228,8 @@ service cloud.firestore {
           /databases/$(database)/documents/users/$(request.auth.uid)
         ).data.nomorInduk == nim;
 
-      allow get, list, update, delete: if false;
+      allow get: if aslab();
+      allow list, update, delete: if false;
     }
 
     // -----------------------------------------------------------------------
