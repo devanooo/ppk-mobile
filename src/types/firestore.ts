@@ -82,15 +82,22 @@ export interface PresensiFirestore {
 // IZIN
 // Collection: sesi/{sesiId}/izin/{uid}
 
+export interface HasilAnalisisAiFirestore {
+  label: string;
+  skor?: number;
+  ringkasan?: string;
+  model?: string;
+  dianalisisPada: Timestamp;
+}
+
 export interface IzinFirestore {
   praktikanId: string;
   alasan: string;
   status: StatusIzinFirestore;
 
-  kategoriAi?: string;
+  hasilAnalisisAi?: HasilAnalisisAiFirestore;
   klasifikasiStatus: StatusKlasifikasiFirestore;
 
-  diprosesPada?: Timestamp;
   dibuatPada: Timestamp;
   diputuskanPada?: Timestamp;
   diputuskanOleh?: string;
@@ -99,37 +106,46 @@ export interface IzinFirestore {
 // =========================================================
 // TAGIHAN
 // Collection: tagihan/{tagihanId}
-// Schema: docs/database/firestore-schema.md bagian 4.8
+// Kontrak Sprint 4 bagian 9.2
 
-export type StatusTagihanFirestore = string;
+export type StatusTagihanFirestore =
+  | 'belum-dibayar'
+  | 'pending'
+  | 'dibayar'
+  | 'gagal';
 
 export interface TagihanFirestore {
   praktikanId: string;
+  presensiId: string;
   sesiId: string;
   kelasId: string;
-  labId: string;
   mataKuliahId: string;
+  laboratoriumId: string;
   nominal: number;
+  alasan: string;
   status: StatusTagihanFirestore;
   dibuatPada: Timestamp;
+  diperbaruiPada: Timestamp;
 }
 
 // =========================================================
 // PEMBAYARAN
 // Collection: pembayaran/{pembayaranId}
-// Schema: docs/database/firestore-schema.md bagian 4.9
+// Kontrak Sprint 4 bagian 9.2
 
 export type StatusPembayaranFirestore = 'pending' | 'success' | 'failed';
 
 export interface PembayaranFirestore {
   tagihanId: string;
-  praktikanId: string;
-  labId: string;
-  nominal: number;
   orderId: string;
+  praktikanId: string;
+  laboratoriumId: string;
+  nominal: number;
   status: StatusPembayaranFirestore;
+  metode?: string;
+  midtransTransactionId?: string;
   dibuatPada: Timestamp;
-  dibayarPada: Timestamp | null;
+  diverifikasiPada?: Timestamp;
 }
 
 // =========================================================

@@ -63,16 +63,52 @@ export default function AslabLayout() {
       />
 
       <Tabs.Screen
-        name="anggota"
+        name="distribusi"
         options={{
-          title: 'Anggota',
+          title: 'Distribusi',
           popToTopOnBlur: true,
           tabBarIcon: ({ color }) => (
             <SymbolView
               name={{
-                ios: 'person.2',
-                android: 'groups',
-                web: 'groups',
+                ios: 'arrow.triangle.branch',
+                android: 'alt_route',
+                web: 'alt_route',
+              }}
+              tintColor={color}
+            />
+          ),
+        }}
+      />
+
+      <Tabs.Screen
+        name="monitoring"
+        options={{
+          title: 'Monitoring',
+          popToTopOnBlur: true,
+          tabBarIcon: ({ color }) => (
+            <SymbolView
+              name={{
+                ios: 'waveform.path.ecg',
+                android: 'monitoring',
+                web: 'monitoring',
+              }}
+              tintColor={color}
+            />
+          ),
+        }}
+      />
+
+      <Tabs.Screen
+        name="keuangan"
+        options={{
+          title: 'Keuangan',
+          popToTopOnBlur: true,
+          tabBarIcon: ({ color }) => (
+            <SymbolView
+              name={{
+                ios: 'banknote',
+                android: 'payments',
+                web: 'payments',
               }}
               tintColor={color}
             />

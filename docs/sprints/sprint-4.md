@@ -450,15 +450,22 @@ sesi/{sesiId}/izin/{uid}
   diputuskanOleh?: string
 
 tagihan/{tagihanId}
-  praktikanId: string
-  sesiId: string
-  presensiId: string
-  laboratoriumId: string
-  nominal: number
-  alasan: string
-  status: "belum-dibayar" | "pending" | "dibayar" | "gagal"   // usulan
-  dibuatPada: Timestamp
-  diperbaruiPada: Timestamp
+  praktikanId: string;
+  presensiId: string;
+  sesiId: string;
+  kelasId: string;
+  mataKuliahId: string;
+  laboratoriumId: string;
+  nominal: number;
+  alasan: string;
+  status:
+    | "belum-dibayar"
+    | "pending"
+    | "dibayar"
+    | "gagal";
+  dibuatPada: Timestamp;
+  diperbaruiPada: Timestamp;
+
 
 pembayaran/{pembayaranId}
   tagihanId: string
@@ -483,9 +490,11 @@ notifikasi/{notifikasiId}
 ```
 
 Catatan struktur:
+- `tagihan.alasan` menyimpan alasan pengenaan denda, misalnya `"Terlambat lebih dari 15 menit"`, sehingga halaman tagihan dapat menampilkan alasan yang tersimpan dan bukan membangunnya dari nominal.
+- `izin.hasilAnalisisAi` mengikuti kontrak yang dipakai pada PR #136: `label` wajib; `skor`, `ringkasan`, dan `model` opsional; `dianalisisPada` berupa Timestamp.
+- `izin.klasifikasiStatus` mencatat status proses analisis AI (`menunggu`, `selesai`, atau `gagal`); status ini terpisah dari keputusan Asprak pada field `status`.
 - Status kehadiran `excused-absence` dan `alpha` adalah usulan untuk mendukung BR-S4-14 dan BR-S4-15; nilai final wajib disepakati bersama.
 - Status tagihan `belum-dibayar`, `pending`, `dibayar`, dan `gagal` adalah usulan; pemetaan final terhadap status Midtrans wajib disepakati bersama backend.
-- Field hasil AI yang tidak tercantum pada PDF wajib menunggu konfirmasi format respons dari pengajar.
 - Field `laboratoriumIds` pada `users` belum ditentukan referensi; status TBD.
 
 ### 9.3 Relasi data
@@ -537,17 +546,20 @@ Matriks hak akses final wajib disepakati sebelum implementasi. Baseline yang har
 | `sesi` | Baca sesi terkait | Baca dan ubah status sesi yang diampu | Baca sesi seluruh laboratorium yang dikelola |
 | `presensi` | Create milik sendiri saat sesi dibuka; baca milik sendiri | Baca dan kelola presensi sesi yang diampu | Baca presensi laboratorium yang dikelola |
 | `izin` | Create dan baca milik sendiri | Baca dan putuskan izin sesi yang diampu | Baca izin laboratorium yang dikelola (TBD) |
-| `tagihan` | Baca tagihan milik sendiri | Tidak | Baca tagihan laboratorium yang dikelola |
-| `pembayaran` | Baca pembayaran milik sendiri | Tidak | Baca pembayaran laboratorium yang dikelola |
+| `tagihan` | Baca tagihan milik sendiri | Tidak | TBD — akses Aslab belum ditetapkan; perlu keputusan PM dan aturan cakupan laboratorium |
+| `pembayaran` | Baca pembayaran milik sendiri | Tidak | TBD — akses Aslab belum ditetapkan; perlu keputusan PM dan aturan cakupan laboratorium |
 | `notifikasi` | Baca notifikasi milik sendiri | Baca notifikasi milik sendiri | Baca notifikasi milik sendiri |
 
 Aturan wajib:
-1. Praktikan tidak dapat mengubah status izin, status presensi, tagihan, atau pembayaran.
-2. Asprak tidak dapat mengubah kelas, laboratorium, atau keanggotaan.
-3. Asprak tidak dapat mengubah sesi Asprak lain.
-4. Aslab tidak dapat mengubah data di luar laboratorium yang dikelolanya.
-5. Validasi status sesi dan kepemilikan dilakukan di server.
-6. Validasi yang tidak dapat dilakukan Security Rules, seperti query lintas koleksi, dilakukan di lapisan data dan diuji.
+1. Praktikan hanya dapat membaca dokumen `tagihan` dan `pembayaran` miliknya sendiri. Query `list` wajib memfilter `praktikanId == request.auth.uid`; pembacaan dokumen tunggal juga harus memverifikasi kepemilikan melalui `resource.data.praktikanId`.
+2. Klien tidak boleh membuat, mengubah, atau menghapus dokumen `tagihan` dan `pembayaran` (`allow write: if false`). Pembuatan tagihan dan pembaruan status pembayaran hanya dilakukan backend Vercel melalui Firebase Admin SDK.
+3. Praktikan tidak dapat mengubah status izin, status presensi, tagihan, atau pembayaran.
+4. Praktikan tidak dapat menulis field hasil analisis AI (`hasilAnalisisAi`, `kategoriAi`, `klasifikasiStatus`, atau `diprosesPada`) secara langsung. Hasil analisis ditulis oleh backend.
+5. Asprak tidak dapat mengubah kelas, laboratorium, atau keanggotaan.
+6. Asprak tidak dapat mengubah sesi Asprak lain.
+7. Aslab tidak dapat mengubah data di luar laboratorium yang dikelolanya.
+8. Validasi status sesi dan kepemilikan dilakukan di server.
+9. Validasi yang tidak dapat dilakukan Security Rules, seperti query lintas koleksi, dilakukan di lapisan data dan diuji.
 
 ### 9.6 Integrasi Midtrans
 
@@ -587,13 +599,15 @@ Ketentuan:
 ### 9.7 Integrasi AI
 
 Ketentuan:
-1. API AI disediakan pengajar. Auth API tersedia melalui environment variable; nilai rahasia tidak dicatat di repository. Endpoint dan payload yang sudah berjalan tidak diubah tanpa konfirmasi.
-2. Bila API memakai API key atau credential rahasia, pemanggilan harus melalui backend.
-3. Penggunaan `EXPO_PUBLIC_AI_API_KEY` di aplikasi dicatat sebagai security gap dan tidak boleh dipakai untuk credential rahasia. Mock `EXPO_PUBLIC_AI_MOCK=1` dipertahankan selama API belum siap.
-4. Bila pengajar memberikan file model, bukan API siap pakai, Devano harus mengimplementasikan preprocessing dan inference sesuai spesifikasi model. Detail TBD.
-5. Hasil analisis disimpan bersama data pengajuan izin.
-6. Kegagalan AI tidak boleh menghambat pengajuan izin.
-7. Hasil AI hanya informasi pendukung Asprak.
+1. Analisis sentimen alasan izin dipanggil melalui endpoint backend Vercel `POST /api/ai`, bukan langsung dari aplikasi React Native.
+2. Backend mengambil alasan dari dokumen izin yang sudah tersimpan di Firestore; alasan tidak dipercaya dari body request client.
+3. Credential AI hanya disimpan pada environment backend dengan nama `AI_BASE_URL`, `AI_API_KEY`, dan `AI_MODEL`. Nilai credential tidak boleh dicatat di repository atau dibundel ke aplikasi.
+4. Hasil analisis disimpan bersama dokumen izin pada field `hasilAnalisisAi` dengan bentuk: `{ label: string, skor?: number, ringkasan?: string, model?: string, dianalisisPada: Timestamp }`.
+5. Status proses analisis dicatat pada `klasifikasiStatus`. Jika layanan AI gagal atau timeout, pengajuan izin tetap tersimpan dan endpoint mengembalikan respons yang menandai klasifikasi `gagal`.
+6. Klien tidak boleh menulis atau memalsukan hasil AI secara langsung. Penulisan hasil analisis dilakukan melalui backend.
+7. Hasil AI hanya informasi pendukung Asprak; keputusan menerima atau menolak izin tetap dilakukan Asprak.
+8. `EXPO_PUBLIC_AI_API_KEY` tidak boleh digunakan untuk credential rahasia. Hapus dari environment aplikasi setelah integrasi backend aktif.
+9. Bila pengajar memberikan file model, bukan API siap pakai, preprocessing dan inference mengikuti spesifikasi model dari pengajar; detail yang belum tersedia tetap TBD.
 
 ### 9.8 Integrasi notifikasi
 

@@ -15,3 +15,40 @@ export function validasiNim(nilai: string): HasilValidasi {
 
   return { ok: true };
 }
+
+export function validasiKoordinat(
+  latitude: number,
+  longitude: number,
+): HasilValidasi {
+  if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) {
+    return {
+      ok: false,
+      pesan: 'Latitude harus berupa angka antara -90 sampai 90.',
+    };
+  }
+
+  if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+    return {
+      ok: false,
+      pesan: 'Longitude harus berupa angka antara -180 sampai 180.',
+    };
+  }
+
+  return { ok: true };
+}
+
+export function validasiBilanganBulatRentang(
+  nilai: number,
+  min: number,
+  max: number,
+  label: string,
+): HasilValidasi {
+  if (!Number.isInteger(nilai) || nilai < min || nilai > max) {
+    return {
+      ok: false,
+      pesan: `${label} harus berupa bilangan bulat antara ${min} sampai ${max}.`,
+    };
+  }
+
+  return { ok: true };
+}
