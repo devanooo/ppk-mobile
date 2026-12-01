@@ -79,7 +79,7 @@ function keIzin(
     alasan: data.alasan,
     kategori: bacaKategori((data as { kategori?: unknown }).kategori),
     status: data.status,
-    kategoriAi: data.hasilAnalisisAi?.label,
+    kategoriAi: (data as { kategoriAi?: string }).kategoriAi,
     klasifikasiStatus: data.klasifikasiStatus,
     diprosesPada: keTanggal(
       data.hasilAnalisisAi?.dianalisisPada,
@@ -403,18 +403,13 @@ export async function simpanHasilKlasifikasi({
   klasifikasiStatus: KlasifikasiStatus;
 }): Promise<{ ok: boolean; pesan: string }> {
   try {
-    const hasilAnalisisAi = kategoriAi
-      ? {
-          label: kategoriAi,
-          dianalisisPada: serverTimestamp(),
-        }
-      : null;
-
+    // hasilAnalisisAi ditulis backend (sprint-4.md §9.7); klien tidak menimpanya.
+    // Klien hanya menulis kategoriAi dan klasifikasiStatus.
     await updateDoc(
       doc(db, 'sesi', sesiId, 'izin', praktikanId),
       {
+        ...(kategoriAi ? { kategoriAi } : {}),
         klasifikasiStatus,
-        hasilAnalisisAi,
       },
     );
 
