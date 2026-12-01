@@ -34,6 +34,7 @@ import {
   buatNamaKelasMatkul,
   validasiNim,
   type BarisReviewBulk,
+  type PayloadBulkAsprak,
   type PayloadBulkKelas,
   type PayloadBulkPraktikan,
 } from '@/lib/validasi';
@@ -965,26 +966,38 @@ export type ProfilAnggotaKelas = {
   nomorInduk: string;
 };
 
-/** Mencari profil akun praktikan berdasarkan NIM tepat 14 digit. */
-export async function cariPraktikanByNim(
+async function cariAkunByNomorInduk(
   db: Firestore,
-  nim: string,
+  nomorInduk: string,
+  peranDiharapkan: 'praktikan' | 'asprak',
 ): Promise<HasilMuat<ProfilAnggotaKelas>> {
-  const nimTrim = nim.trim();
-  const cekNim = validasiNim(nimTrim);
+  const nomorTrim = nomorInduk.trim();
+  const cekNim = validasiNim(nomorTrim);
   if (!cekNim.ok) {
-    return { ok: false, pesan: cekNim.pesan };
+    return {
+      ok: false,
+      pesan:
+        peranDiharapkan === 'asprak'
+          ? 'Nomor induk Asprak harus 14 digit angka'
+          : cekNim.pesan,
+    };
   }
 
+  const labelPeran = peranDiharapkan === 'asprak' ? 'Asprak' : 'praktikan';
+  const labelNomor = peranDiharapkan === 'asprak' ? 'Nomor induk' : 'NIM';
+
   try {
-    const snapNim = await getDoc(doc(db, 'nomorInduk', nimTrim));
+    const snapNim = await getDoc(doc(db, 'nomorInduk', nomorTrim));
     if (!snapNim.exists()) {
-      return { ok: false, pesan: `NIM ${nimTrim} belum terdaftar` };
+      return { ok: false, pesan: `${labelNomor} ${nomorTrim} belum terdaftar` };
     }
 
     const uid = String(snapNim.data()?.uid ?? '').trim();
     if (!uid) {
-      return { ok: false, pesan: `Data indeks NIM ${nimTrim} tidak valid` };
+      return {
+        ok: false,
+        pesan: `Data indeks ${labelNomor} ${nomorTrim} tidak valid`,
+      };
     }
 
     const snapUser = await getDoc(
@@ -993,13 +1006,16 @@ export async function cariPraktikanByNim(
     if (!snapUser.exists()) {
       return {
         ok: false,
-        pesan: `Profil pengguna untuk NIM ${nimTrim} tidak ditemukan`,
+        pesan: `Profil pengguna untuk ${labelNomor} ${nomorTrim} tidak ditemukan`,
       };
     }
 
     const user = snapUser.data();
-    if (user.peran !== 'praktikan') {
-      return { ok: false, pesan: `NIM ${nimTrim} bukan akun praktikan` };
+    if (user.peran !== peranDiharapkan) {
+      return {
+        ok: false,
+        pesan: `${labelNomor} ${nomorTrim} bukan akun ${labelPeran}`,
+      };
     }
 
     return {
@@ -1013,6 +1029,14 @@ export async function cariPraktikanByNim(
   } catch (galat) {
     return { ok: false, pesan: pesanGalatKelas(galat) };
   }
+}
+
+/** Mencari profil akun praktikan berdasarkan NIM tepat 14 digit. */
+export async function cariPraktikanByNim(
+  db: Firestore,
+  nim: string,
+): Promise<HasilMuat<ProfilAnggotaKelas>> {
+  return cariAkunByNomorInduk(db, nim, 'praktikan');
 }
 
 /** Mengambil profil lengkap untuk daftar UID peserta dalam satu kelas. */
@@ -1266,6 +1290,464 @@ export async function tambahPesertaMassalByNim({
     return {
       ok: true,
       pesan: `${totalDitambahkan} praktikan berhasil ditambahkan ke kelas`,
+    };
+  } catch (galat) {
+    return { ok: false, pesan: pesanGalatKelas(galat) };
+  }
+}
+
+// =========================================================
+// PENUGASAN ASPRAK OLEH ASLAB (TAHAP 5 / DHR-05)
+// =========================================================
+
+export const MAKS_ASPRAK_PER_KELAS = 2;
+
+export type PenugasanAsprakKelas = {
+  uid: string;
+  nama: string;
+  nomorInduk: string;
+  urutan: 1 | 2;
+  status: 'aktif' | 'nonaktif';
+};
+
+/** Mencari profil akun Asprak berdasarkan nomor induk 14 digit. */
+export async function cariAsprakByNomorInduk(
+  db: Firestore,
+  nomorInduk: string,
+): Promise<HasilMuat<ProfilAnggotaKelas>> {
+  return cariAkunByNomorInduk(db, nomorInduk, 'asprak');
+}
+
+/** Mengambil seluruh akun ber-role asprak untuk dropdown penugasan tunggal. */
+export async function ambilDaftarAkunAsprak(
+  db: Firestore,
+): Promise<HasilMuat<ProfilAnggotaKelas[]>> {
+  try {
+    const snap = await getDocs(
+      query(
+        collection(db, 'users').withConverter(userConverter),
+        where('peran', '==', 'asprak'),
+      ),
+    );
+
+    const daftar = snap.docs
+      .map((dok) => {
+        const data = dok.data();
+        return {
+          uid: dok.id,
+          nama: data.nama,
+          nomorInduk: data.nomorInduk,
+        };
+      })
+      .sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
+
+    return { ok: true, data: daftar };
+  } catch (galat) {
+    return { ok: false, pesan: pesanGalatKelas(galat) };
+  }
+}
+
+/** Mendengarkan penugasan Asprak aktif secara real-time untuk daftar kelas Aslab. */
+export function dengarkanPenugasanAsprakDaftarKelas(
+  db: Firestore,
+  kelasIds: string[],
+  onData: (hasil: HasilMuat<Record<string, PenugasanAsprakKelas[]>>) => void,
+): () => void {
+  const idsUnik = Array.from(
+    new Set(kelasIds.map((id) => id.trim()).filter(Boolean)),
+  );
+
+  if (idsUnik.length === 0) {
+    onData({ ok: true, data: {} });
+    return () => {};
+  }
+
+  let aktif = true;
+  const profilCache = new Map<string, ProfilAnggotaKelas>();
+  const hasilByKelas: Record<string, PenugasanAsprakKelas[]> = {};
+
+  const daftarBerhenti = idsUnik.map((kelasId) => {
+    const rujukan = query(
+      collection(db, 'kelas', kelasId, 'penugasanAsprak'),
+      where('status', '==', 'aktif'),
+    );
+
+    return onSnapshot(
+      rujukan,
+      (snapshot) => {
+        void (async () => {
+          try {
+            const barisRaw = snapshot.docs.map((dok) => {
+              const data = dok.data() as Record<string, unknown>;
+              const uid = String(data.uid ?? dok.id);
+              const urutan = data.urutan === 2 ? 2 : 1;
+              return { uid, urutan };
+            });
+
+            const belumDiCache = barisRaw
+              .map((item) => item.uid)
+              .filter((uid) => !profilCache.has(uid));
+
+            if (belumDiCache.length > 0) {
+              await Promise.all(
+                belumDiCache.map(async (uid) => {
+                  const snapUser = await getDoc(
+                    doc(db, 'users', uid).withConverter(userConverter),
+                  );
+                  if (snapUser.exists()) {
+                    const user = snapUser.data();
+                    profilCache.set(uid, {
+                      uid,
+                      nama: user.nama,
+                      nomorInduk: user.nomorInduk,
+                    });
+                  } else {
+                    profilCache.set(uid, {
+                      uid,
+                      nama: `Asprak (${uid.slice(0, 6)})`,
+                      nomorInduk: '-',
+                    });
+                  }
+                }),
+              );
+            }
+
+            if (!aktif) return;
+
+            hasilByKelas[kelasId] = barisRaw
+              .map((item) => {
+                const profil = profilCache.get(item.uid);
+                return {
+                  uid: item.uid,
+                  nama: profil?.nama ?? `Asprak (${item.uid.slice(0, 6)})`,
+                  nomorInduk: profil?.nomorInduk ?? '-',
+                  urutan: item.urutan as 1 | 2,
+                  status: 'aktif' as const,
+                };
+              })
+              .sort((a, b) => a.urutan - b.urutan);
+
+            onData({ ok: true, data: { ...hasilByKelas } });
+          } catch (galat) {
+            if (aktif) {
+              onData({ ok: false, pesan: pesanGalatKelas(galat) });
+            }
+          }
+        })();
+      },
+      (galat) => {
+        if (aktif) {
+          onData({ ok: false, pesan: pesanGalatKelas(galat) });
+        }
+      },
+    );
+  });
+
+  return () => {
+    aktif = false;
+    for (const berhenti of daftarBerhenti) {
+      berhenti();
+    }
+  };
+}
+
+/** Menugaskan seorang Asprak ke kelas (maksimal 2 Asprak aktif per kelas). */
+export async function tugaskanAsprakKelas({
+  db,
+  kelasId,
+  asprakUid,
+}: {
+  db: Firestore;
+  kelasId: string;
+  asprakUid: string;
+}): Promise<HasilAksi> {
+  if (!kelasId.trim() || !asprakUid.trim()) {
+    return { ok: false, pesan: 'Kelas dan Asprak wajib dipilih' };
+  }
+
+  try {
+    const snapAktif = await getDocs(
+      query(
+        collection(db, 'kelas', kelasId, 'penugasanAsprak'),
+        where('status', '==', 'aktif'),
+      ),
+    );
+
+    if (snapAktif.docs.some((dok) => dok.id === asprakUid)) {
+      return { ok: false, pesan: 'Asprak sudah aktif bertugas di kelas ini' };
+    }
+
+    if (snapAktif.size >= MAKS_ASPRAK_PER_KELAS) {
+      return {
+        ok: false,
+        pesan: `Maksimal ${MAKS_ASPRAK_PER_KELAS} Asprak aktif per kelas sudah terpenuhi`,
+      };
+    }
+
+    const urutanTerpakai = new Set(
+      snapAktif.docs.map((dok) => dok.data().urutan as number),
+    );
+    const urutanTersedia: 1 | 2 = urutanTerpakai.has(1) ? 2 : 1;
+
+    await runTransaction(db, async (transaksi) => {
+      const refKelas = doc(db, 'kelas', kelasId).withConverter(kelasConverter);
+      const refPenugasan = doc(
+        db,
+        'kelas',
+        kelasId,
+        'penugasanAsprak',
+        asprakUid,
+      );
+
+      const [snapKelas, snapPenugasan] = await Promise.all([
+        transaksi.get(refKelas),
+        transaksi.get(refPenugasan),
+      ]);
+
+      if (!snapKelas.exists()) {
+        throw new Error('KELAS_TIDAK_DITEMUKAN');
+      }
+
+      if (snapPenugasan.exists()) {
+        if (snapPenugasan.data()?.status === 'aktif') {
+          throw new Error('SUDAH_AKTIF');
+        }
+        transaksi.update(refPenugasan, {
+          status: 'aktif',
+          diperbaruiPada: serverTimestamp(),
+        });
+      } else {
+        transaksi.set(refPenugasan, {
+          asprakId: asprakUid,
+          uid: asprakUid,
+          kelasId,
+          status: 'aktif',
+          urutan: urutanTersedia,
+          dibuatPada: serverTimestamp(),
+        });
+      }
+
+      if (!snapKelas.data().asistenId || urutanTersedia === 1) {
+        transaksi.update(refKelas, { asistenId: asprakUid });
+      }
+    });
+
+    return { ok: true, pesan: 'Asprak berhasil ditugaskan ke kelas' };
+  } catch (galat) {
+    if (galat instanceof Error) {
+      if (galat.message === 'KELAS_TIDAK_DITEMUKAN') {
+        return { ok: false, pesan: 'Kelas tidak ditemukan' };
+      }
+      if (galat.message === 'SUDAH_AKTIF') {
+        return {
+          ok: false,
+          pesan: 'Asprak sudah aktif bertugas di kelas ini',
+        };
+      }
+    }
+    return { ok: false, pesan: pesanGalatKelas(galat) };
+  }
+}
+
+/** Mencabut penugasan Asprak dari kelas dengan mengubah status menjadi nonaktif. */
+export async function cabutAsprakKelas({
+  db,
+  kelasId,
+  asprakUid,
+}: {
+  db: Firestore;
+  kelasId: string;
+  asprakUid: string;
+}): Promise<HasilAksi> {
+  if (!kelasId.trim() || !asprakUid.trim()) {
+    return { ok: false, pesan: 'Data kelas atau Asprak tidak valid' };
+  }
+
+  try {
+    const snapAktif = await getDocs(
+      query(
+        collection(db, 'kelas', kelasId, 'penugasanAsprak'),
+        where('status', '==', 'aktif'),
+      ),
+    );
+    const asprakPengganti = snapAktif.docs.find((dok) => dok.id !== asprakUid);
+
+    await runTransaction(db, async (transaksi) => {
+      const refKelas = doc(db, 'kelas', kelasId).withConverter(kelasConverter);
+      const refPenugasan = doc(
+        db,
+        'kelas',
+        kelasId,
+        'penugasanAsprak',
+        asprakUid,
+      );
+
+      const [snapKelas, snapPenugasan] = await Promise.all([
+        transaksi.get(refKelas),
+        transaksi.get(refPenugasan),
+      ]);
+
+      if (!snapKelas.exists() || !snapPenugasan.exists()) {
+        throw new Error('PENUGASAN_TIDAK_DITEMUKAN');
+      }
+
+      transaksi.update(refPenugasan, {
+        status: 'nonaktif',
+        diperbaruiPada: serverTimestamp(),
+        dinonaktifkanPada: serverTimestamp(),
+      });
+
+      if (snapKelas.data().asistenId === asprakUid) {
+        transaksi.update(refKelas, {
+          asistenId: asprakPengganti?.id ?? '',
+        });
+      }
+    });
+
+    return { ok: true, pesan: 'Penugasan Asprak berhasil dicabut' };
+  } catch (galat) {
+    if (
+      galat instanceof Error &&
+      galat.message === 'PENUGASAN_TIDAK_DITEMUKAN'
+    ) {
+      return { ok: false, pesan: 'Data penugasan Asprak tidak ditemukan' };
+    }
+    return { ok: false, pesan: pesanGalatKelas(galat) };
+  }
+}
+
+/** Menugaskan banyak Asprak ke kelas dari hasil review CSV secara tervalidasi. */
+export async function tugaskanAsprakMassal({
+  db,
+  barisDiterima,
+  daftarKelas,
+  penugasanByKelas,
+}: {
+  db: Firestore;
+  barisDiterima: BarisReviewBulk<PayloadBulkAsprak>[];
+  daftarKelas: Pick<KelasAslab, 'id' | 'nama'>[];
+  penugasanByKelas: Record<string, PenugasanAsprakKelas[]>;
+}): Promise<HasilAksi> {
+  const kandidat = barisDiterima.filter((item) => item.status === 'diterima');
+  if (kandidat.length === 0) {
+    return {
+      ok: false,
+      pesan: 'Tidak ada baris berstatus diterima untuk disimpan',
+    };
+  }
+
+  const kelasByNama = new Map(
+    daftarKelas.map((item) => [item.nama.trim().toLowerCase(), item]),
+  );
+
+  const nomorKeBaris = new Map<string, number>();
+  const targetPerBaris: {
+    nomorBaris: number;
+    nomorInduk: string;
+    kelas: Pick<KelasAslab, 'id' | 'nama'>;
+  }[] = [];
+
+  for (const baris of kandidat) {
+    const kelasCocok = kelasByNama.get(baris.data.namaKelas.trim().toLowerCase());
+    if (!kelasCocok) {
+      return {
+        ok: false,
+        pesan: `Baris #${baris.nomorBaris}: kelas "${baris.data.namaKelas}" tidak ditemukan`,
+      };
+    }
+
+    const nomorTrim = baris.data.nomorInduk.trim();
+    const cekNim = validasiNim(nomorTrim);
+    if (!cekNim.ok) {
+      return {
+        ok: false,
+        pesan: `Baris #${baris.nomorBaris}: nomor induk Asprak harus 14 digit angka`,
+      };
+    }
+
+    if (!nomorKeBaris.has(nomorTrim)) {
+      nomorKeBaris.set(nomorTrim, baris.nomorBaris);
+    }
+
+    targetPerBaris.push({
+      nomorBaris: baris.nomorBaris,
+      nomorInduk: nomorTrim,
+      kelas: kelasCocok,
+    });
+  }
+
+  try {
+    const hasilLookup = await Promise.all(
+      Array.from(nomorKeBaris.entries()).map(
+        async ([nomorInduk, nomorBaris]) => ({
+          nomorInduk,
+          nomorBaris,
+          hasil: await cariAsprakByNomorInduk(db, nomorInduk),
+        }),
+      ),
+    );
+
+    const nomorKeUid = new Map<string, string>();
+    for (const item of hasilLookup) {
+      if (!item.hasil.ok) {
+        return {
+          ok: false,
+          pesan: `Baris #${item.nomorBaris}: ${item.hasil.pesan}`,
+        };
+      }
+      nomorKeUid.set(item.nomorInduk, item.hasil.data.uid);
+    }
+
+    const tambahanPerKelas = new Map<string, Set<string>>();
+    const antreanSiap: { kelasId: string; asprakUid: string }[] = [];
+
+    for (const baris of targetPerBaris) {
+      const uid = nomorKeUid.get(baris.nomorInduk);
+      if (!uid) continue;
+
+      const aktifSaatIni = penugasanByKelas[baris.kelas.id] ?? [];
+      if (aktifSaatIni.some((item) => item.uid === uid)) {
+        continue;
+      }
+
+      const setBaru = tambahanPerKelas.get(baris.kelas.id) ?? new Set<string>();
+      if (setBaru.has(uid)) {
+        continue;
+      }
+
+      if (aktifSaatIni.length + setBaru.size + 1 > MAKS_ASPRAK_PER_KELAS) {
+        return {
+          ok: false,
+          pesan: `Baris #${baris.nomorBaris}: kelas "${baris.kelas.nama}" melebihi batas maksimal ${MAKS_ASPRAK_PER_KELAS} Asprak aktif`,
+        };
+      }
+
+      setBaru.add(uid);
+      tambahanPerKelas.set(baris.kelas.id, setBaru);
+      antreanSiap.push({ kelasId: baris.kelas.id, asprakUid: uid });
+    }
+
+    if (antreanSiap.length === 0) {
+      return {
+        ok: false,
+        pesan: 'Semua Asprak pada CSV sudah aktif bertugas di kelas tujuan',
+      };
+    }
+
+    for (const item of antreanSiap) {
+      const hasil = await tugaskanAsprakKelas({
+        db,
+        kelasId: item.kelasId,
+        asprakUid: item.asprakUid,
+      });
+      if (!hasil.ok) {
+        return hasil;
+      }
+    }
+
+    return {
+      ok: true,
+      pesan: `${antreanSiap.length} penugasan Asprak berhasil disimpan`,
     };
   } catch (galat) {
     return { ok: false, pesan: pesanGalatKelas(galat) };
