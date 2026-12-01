@@ -18,6 +18,9 @@ import { useTheme } from '@/hooks/use-theme';
 import type { SesiPraktikan } from '@/lib/izin-sesi';
 
 import { BidangAlasan } from './bidang-alasan';
+import { labelKategoriPengajuan } from './format-izin';
+import { PemilihKategori } from './pemilih-kategori';
+import type { KategoriPengajuan } from './types';
 import type { StatusMuat } from './use-sesi-praktikan';
 
 export type UmpanBalik = { jenis: 'sukses' | 'gagal'; pesan: string };
@@ -29,6 +32,7 @@ type FormAjukanIzinProps = {
   statusSesi?: StatusMuat;
   pesanGalatSesi?: string;
   alasan: string;
+  kategori: KategoriPengajuan;
   sedangKirim: boolean;
   /** Alasan tambahan kenapa tombol Tinjau nonaktif, mis. sesi sudah ditutup. */
   alasanNonaktif?: string;
@@ -36,6 +40,7 @@ type FormAjukanIzinProps = {
   umpanBalik?: UmpanBalik | null;
   konfirmasiTerbuka: boolean;
   onUbahAlasan: (nilai: string) => void;
+  onUbahKategori: (nilai: KategoriPengajuan) => void;
   onTinjau: () => void;
   onTutupKonfirmasi: () => void;
   onKirim: () => void;
@@ -61,12 +66,14 @@ export function FormAjukanIzin({
   statusSesi = 'siap',
   pesanGalatSesi,
   alasan,
+  kategori,
   sedangKirim,
   alasanNonaktif,
   tampilkanGalatAlasan = false,
   umpanBalik,
   konfirmasiTerbuka,
   onUbahAlasan,
+  onUbahKategori,
   onTinjau,
   onTutupKonfirmasi,
   onKirim,
@@ -162,6 +169,10 @@ export function FormAjukanIzin({
                 </Card>
 
                 <Card className="mt-four">
+                  <PemilihKategori nilai={kategori} onPilih={onUbahKategori} />
+                </Card>
+
+                <Card className="mt-four">
                   <BidangAlasan
                     onChange={onUbahAlasan}
                     tampilkanGalat={tampilkanGalatAlasan}
@@ -210,6 +221,10 @@ export function FormAjukanIzin({
             </Text>
             <Text className="text-small text-textSecondary">
               {rentangJamTitik(sesi)} WIB · {sesi.lab || 'Lokasi belum ditentukan'}
+            </Text>
+
+            <Text className="text-small text-textSecondary">
+              Kategori: {labelKategoriPengajuan(kategori)}
             </Text>
 
             <View className="mt-two rounded-md bg-backgroundSelected p-twoHalf">

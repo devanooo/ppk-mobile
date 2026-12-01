@@ -12,7 +12,7 @@ import {
 } from '@/components/ui';
 import { MaxContentWidth } from '@/constants/theme';
 import { BadgeKlasifikasiAi, BadgeStatusIzin } from './badge-status-izin';
-import { formatWaktuIzin } from './format-izin';
+import { formatWaktuIzin, labelKategoriPengajuan } from './format-izin';
 import type { Izin } from '@/features/izin/types';
 import type { SesiPraktikan } from '@/lib/izin-sesi';
 
@@ -96,7 +96,11 @@ export function DetailIzinAsisten({
               ) : null}
 
               <Card className="mt-four">
-                <Text className="text-caption text-textSecondary">Alasan</Text>
+                <Text className="text-caption text-textSecondary">Kategori</Text>
+                <Text className="mt-one text-body font-semibold text-text">
+                  {labelKategoriPengajuan(izin.kategori)}
+                </Text>
+                <Text className="mt-three text-caption text-textSecondary">Alasan</Text>
                 <Text className="mt-two text-body text-text">{izin.alasan}</Text>
                 {waktuKirim ? (
                   <Text className="mt-three text-small text-textSecondary">

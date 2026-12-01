@@ -1,3 +1,4 @@
+
 import {
   createContext,
   useCallback,
@@ -10,6 +11,7 @@ import {
   ScrollView,
   Text,
   View,
+  type ScrollViewInstance,
 } from 'react-native';
 
 import { Screen } from '@/components/ui';
@@ -46,7 +48,7 @@ export function KerangkaTabAslab({
   children,
 }: KerangkaTabAslabProps) {
   const ruangBawah = useRuangBawahKonten();
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
 
   const gulirKeBawah = useCallback(() => {
     setTimeout(() => {

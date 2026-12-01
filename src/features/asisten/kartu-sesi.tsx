@@ -2,6 +2,7 @@
 import { Text, View } from 'react-native';
 
 import { AppButton, StatusBadge } from '@/components/ui';
+import { validasiWaktuBukaSesi, validasiWaktuTutupSesi } from '@/lib/sesi';
 
 import { tanggalPanjang } from './format-edit-sesi';
 import type { SesiAsisten } from './use-sesi-asisten';
@@ -31,6 +32,8 @@ export function KartuSesi({
   onTutup,
 }: KartuSesiProps) {
   const badge = BADGE[sesi.status];
+  const validasiBuka = validasiWaktuBukaSesi(sesi);
+  const validasiTutup = validasiWaktuTutupSesi(sesi);
 
   return (
     <View className="rounded-lg bg-background p-three">
@@ -54,10 +57,16 @@ export function KartuSesi({
         <View className="mt-three">
           <AppButton
             fullWidth
-            disabled={memproses}
+            disabled={memproses || !validasiBuka.ok}
             label={memproses ? 'Memproses...' : 'Buka Sesi'}
             onPress={onBuka}
           />
+
+          {!validasiBuka.ok ? (
+            <Text className="mt-two text-small text-textSecondary">
+              {validasiBuka.pesan}
+            </Text>
+          ) : null}
         </View>
       ) : null}
 
@@ -65,11 +74,17 @@ export function KartuSesi({
         <View className="mt-three">
           <AppButton
             fullWidth
-            disabled={memproses}
+            disabled={memproses || !validasiTutup.ok}
             label={memproses ? 'Memproses...' : 'Tutup Sesi'}
             onPress={onTutup}
             variant="danger"
           />
+
+          {!validasiTutup.ok ? (
+            <Text className="mt-two text-small text-textSecondary">
+              {validasiTutup.pesan}
+            </Text>
+          ) : null}
         </View>
       ) : null}
     </View>

@@ -12,7 +12,6 @@
 
 import {
   collection,
-  deleteField,
   doc,
   getDoc,
   onSnapshot,
@@ -25,6 +24,7 @@ import {
 import type {
   Izin,
   IzinDokumen,
+  KategoriPengajuan,
   KlasifikasiStatus,
   StatusIzin,
 } from '@/features/izin/types';
@@ -39,14 +39,17 @@ import {
   bolehDiputuskan,
   pesanDariGalat,
   validasiAlasan,
+  validasiKategori,
 } from './izin-aturan';
 
 export {
-  PANJANG_ALASAN, PESAN_IZIN, bolehDiajukan,
+  PANJANG_ALASAN,
+  PESAN_IZIN,
+  bolehDiajukan,
   bolehDiklasifikasiUlang,
   bolehDiputuskan,
   pesanDariGalat,
-  validasiAlasan
+  validasiAlasan,
 } from './izin-aturan';
 
 export type HasilMuat<T> =
@@ -74,14 +77,25 @@ function keIzin(
     sesiId,
     praktikanId: data.praktikanId,
     alasan: data.alasan,
+    kategori: bacaKategori((data as { kategori?: unknown }).kategori),
     status: data.status,
-    kategoriAi: data.kategoriAi,
+    kategoriAi: data.hasilAnalisisAi?.label,
     klasifikasiStatus: data.klasifikasiStatus,
-    diprosesPada: keTanggal(data.diprosesPada),
+    diprosesPada: keTanggal(
+      data.hasilAnalisisAi?.dianalisisPada,
+    ),
     dibuatPada: keTanggal(data.dibuatPada) ?? new Date(0),
     diputuskanPada: keTanggal(data.diputuskanPada),
     diputuskanOleh: data.diputuskanOleh,
   };
+}
+
+function bacaKategori(nilai: unknown): KategoriPengajuan | undefined {
+  if (nilai === 'izin' || nilai === 'sakit' || nilai === 'alpha') {
+    return nilai;
+  }
+
+  return undefined;
 }
 
 export function rujukanIzinSesi(db: Firestore, sesiId: string) {
@@ -184,15 +198,21 @@ export async function ajukanIzin({
   sesiId,
   praktikanId,
   alasan,
+  kategori,
 }: {
   db: Firestore;
   sesiId: string;
   praktikanId: string;
   alasan: string;
+  kategori: KategoriPengajuan;
 }): Promise<{ ok: boolean; pesan: string }> {
   const validasi = validasiAlasan(alasan);
 
   if (!validasi.ok) return validasi;
+
+  const validasiKat = validasiKategori(kategori);
+
+  if (!validasiKat.ok) return validasiKat;
 
   try {
     const rujukan = doc(
@@ -213,6 +233,7 @@ export async function ajukanIzin({
         const dokumen: IzinDokumen = {
           praktikanId,
           alasan: alasan.trim(),
+          kategori,
           status: 'menunggu',
           klasifikasiStatus: 'menunggu',
           dibuatPada: serverTimestamp() as unknown as Date,
@@ -297,7 +318,6 @@ export async function putuskanIzin({
     const hasil = await runTransaction(
       db,
       async (transaksi) => {
-        // Semua pembacaan dilakukan sebelum penulisan.
         const [sekarang, presensi] = await Promise.all([
           transaksi.get(rujukanIzin),
           transaksi.get(rujukanPresensi),
@@ -319,14 +339,12 @@ export async function putuskanIzin({
           return boleh.pesan;
         }
 
-        // Perbarui keputusan izin.
         transaksi.update(rujukanIzin, {
           status: keputusan,
           diputuskanPada: serverTimestamp(),
           diputuskanOleh: asistenId,
         });
 
-        // Jika disetujui dan belum ada presensi, tandai sebagai izin.
         if (keputusan === 'disetujui' && !presensi.exists()) {
           transaksi.set(
             rujukanPresensi,
@@ -369,7 +387,7 @@ export async function putuskanIzin({
 
 /**
  * Menyimpan hasil klasifikasi AI.
- * AI hanya menjadi informasi pendukung dan tidak mengubah status izin.
+ * Hasil analisis mengikuti struktur Firestore terbaru.
  */
 export async function simpanHasilKlasifikasi({
   db,
@@ -385,12 +403,18 @@ export async function simpanHasilKlasifikasi({
   klasifikasiStatus: KlasifikasiStatus;
 }): Promise<{ ok: boolean; pesan: string }> {
   try {
+    const hasilAnalisisAi = kategoriAi
+      ? {
+          label: kategoriAi,
+          dianalisisPada: serverTimestamp(),
+        }
+      : null;
+
     await updateDoc(
       doc(db, 'sesi', sesiId, 'izin', praktikanId),
       {
         klasifikasiStatus,
-        kategoriAi: kategoriAi ?? deleteField(),
-        diprosesPada: serverTimestamp(),
+        hasilAnalisisAi,
       },
     );
 
@@ -447,7 +471,10 @@ export async function klasifikasiUlangIzin({
       };
     }
 
-    const hasil = await klasifikasiAlasan(data.alasan);
+    const hasil = await klasifikasiAlasan(data.alasan, {
+      sesiId,
+      praktikanId,
+    });
 
     const simpan = await simpanHasilKlasifikasi({
       db,

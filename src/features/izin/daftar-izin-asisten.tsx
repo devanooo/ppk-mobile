@@ -85,8 +85,8 @@ export function DaftarIzinAsisten({
           <AppHeader aksi={profil} className="pt-three" peran="asprak" />
 
           <View className="mt-four">
-            <Text accessibilityRole="header" className="text-title font-bold text-text">
-              Pengajuan izin praktikan.
+            <Text accessibilityRole="header" className="text-title font-bold text-primary">
+              Pengajuan izin praktikan
             </Text>
             <Text className="mt-two text-small text-textSecondary">
               Tinjau pengajuan pada sesi yang kamu dampingi.
@@ -102,7 +102,7 @@ export function DaftarIzinAsisten({
             />
 
             <FilterSelect
-              label="Kategori"
+              label="Saran AI"
               nilai={filterKategori}
               opsi={opsiKategori}
               onPilih={onUbahFilterKategori}

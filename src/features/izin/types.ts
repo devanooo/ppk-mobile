@@ -21,9 +21,13 @@ export type StatusIzin = StatusIzinFirestore;
 
 export type KlasifikasiStatus = StatusKlasifikasiFirestore;
 
+/** Kategori pengajuan yang dipilih praktikan saat mengajukan izin. */
+export type KategoriPengajuan = 'izin' | 'sakit' | 'alpha';
+
 export type IzinDokumen = {
   praktikanId: string;
   alasan: string;
+  kategori?: KategoriPengajuan;
   status: StatusIzin;
   kategoriAi?: string;
   klasifikasiStatus: KlasifikasiStatus;

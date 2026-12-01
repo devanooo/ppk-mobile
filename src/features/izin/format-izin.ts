@@ -1,11 +1,22 @@
 import { formatJam } from '@/store/session-logic';
 
-import type { Izin, KlasifikasiStatus, StatusIzin } from './types';
+import type {
+  Izin,
+  KategoriPengajuan,
+  KlasifikasiStatus,
+  StatusIzin,
+} from './types';
 
 const LABEL_STATUS: Record<StatusIzin, string> = {
   menunggu: 'Menunggu',
   disetujui: 'Disetujui',
   ditolak: 'Ditolak',
+};
+
+const LABEL_KATEGORI: Record<KategoriPengajuan, string> = {
+  izin: 'Izin',
+  sakit: 'Sakit',
+  alpha: 'Alpha',
 };
 
 const LABEL_KLASIFIKASI: Record<KlasifikasiStatus, string> = {
@@ -21,6 +32,12 @@ export function labelStatusIzin(status: StatusIzin): string {
 
 export function labelKlasifikasi(status: KlasifikasiStatus): string {
   return LABEL_KLASIFIKASI[status] ?? 'Status klasifikasi tidak dikenal';
+}
+
+export function labelKategoriPengajuan(kategori?: KategoriPengajuan): string {
+  if (!kategori) return 'Tidak dicantumkan';
+
+  return LABEL_KATEGORI[kategori] ?? 'Tidak dicantumkan';
 }
 
 /**

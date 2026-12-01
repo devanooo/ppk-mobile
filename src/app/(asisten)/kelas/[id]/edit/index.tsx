@@ -1,110 +1,137 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
 
-import { EmptyState, Screen } from '@/components/ui';
-import { EditKelasScreen } from '@/features/asisten/edit-kelas-screen';
-import type { UmpanBalik } from '@/features/asisten/umpan-balik';
-import { useKelasAsisten } from '@/features/asisten/use-kelas-asisten';
-import { LABORATORY_OPTIONS } from '@/features/maps/constants/laboratory';
-import { useLaboratories } from '@/features/maps/hooks/useLaboratories';
+import { router, useLocalSearchParams } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
+import { useState } from 'react';
+import { Alert, FlatList, Pressable, Text, View } from 'react-native';
+
 import {
-  dariLaboratorium,
-  kosongkanPilihanLaboratorium,
-  usePilihanLaboratorium,
-  type LabTerpilih,
-} from '@/features/maps/pemilihan-lab';
-import { normalisasiLaboratorium } from '@/features/maps/utils/activity';
+  Banner,
+  Card,
+  EmptyState,
+  Screen,
+} from '@/components/ui';
+import { MaxContentWidth } from '@/constants/theme';
+import { HeaderAsisten } from '@/features/asisten/header-asisten';
+import { KartuSesi } from '@/features/asisten/kartu-sesi';
+import { useKelasAsisten } from '@/features/asisten/use-kelas-asisten';
+import {
+  useSesiAsisten,
+  type SesiAsisten,
+} from '@/features/asisten/use-sesi-asisten';
+import { useTheme } from '@/hooks/use-theme';
 import { db } from '@/lib/firebase';
-import { ubahKelas, type HasilAksi } from '@/lib/kelas';
+import { bukaSesi, tutupSesi } from '@/lib/sesi';
 import { useSession } from '@/store/session-store';
 
-export default function EditKelasRoute() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+export default function KelolaSesiRoute() {
+  const {
+    id,
+    pesan: pesanParam,
+    jenis: jenisParam,
+  } = useLocalSearchParams<{
+    id: string;
+    pesan?: string;
+    jenis?: 'sukses' | 'gagal';
+  }>();
+
   const kelasId = Array.isArray(id) ? id[0] : id;
+  const pesanAwal = Array.isArray(pesanParam) ? pesanParam[0] : pesanParam;
+  const jenisAwal = Array.isArray(jenisParam) ? jenisParam[0] : jenisParam;
+
   const { user } = useSession();
-  const [banner, setBanner] = useState<UmpanBalik | null>(null);
-  const [menyimpan, setMenyimpan] = useState(false);
+  const tema = useTheme();
 
   const asistenId = user?.peran === 'asprak' ? user.id : undefined;
+
   const hasilKelas = useKelasAsisten(db, asistenId);
+  const hasilSesi = useSesiAsisten(db, asistenId);
+
   const kelas = hasilKelas.kelas.find((item) => item.id === kelasId);
 
-  const {
-    laboratories,
-    loading: memuatLab,
-    error: galatLab,
-  } = useLaboratories();
-  const labTerpilih = usePilihanLaboratorium();
+  const daftarSesi = hasilSesi.sesi.filter(
+    (item) => item.kelasId === kelasId,
+  );
 
-  useEffect(() => {
-    kosongkanPilihanLaboratorium();
+  const [sesiDiprosesId, setSesiDiprosesId] = useState<string | null>(null);
+  const [pesan, setPesan] = useState(pesanAwal ?? '');
 
-    return () => {
-      kosongkanPilihanLaboratorium();
-    };
-  }, []);
-
-  const labAwal = useMemo<LabTerpilih | null>(() => {
-    if (!kelas) return null;
-
-    const labId = normalisasiLaboratorium(kelas.lab);
-    if (!labId) return null;
-
-    const lab = laboratories.find((item) => item.id === labId);
-    return lab ? dariLaboratorium(lab) : null;
-  }, [kelas, laboratories]);
+  const jenisPesan: 'sukses' | 'gagal' = jenisAwal ?? 'sukses';
 
   function kembali() {
-    router.replace({ pathname: '/(asisten)/kelas' });
+    router.replace('/(asisten)/kelas');
   }
 
-  async function simpan(nama: string): Promise<HasilAksi> {
-    if (!kelas || !asistenId) {
-      const hasilGagal: HasilAksi = {
-        ok: false,
-        pesan: 'Data kelas atau akun asisten belum tersedia.',
-      };
+  function bukaTambah() {
+    setPesan('');
 
-      setBanner({ jenis: 'gagal', pesan: hasilGagal.pesan });
-      return hasilGagal;
-    }
+    router.push({
+      pathname: '/(asisten)/kelas/[id]/tambah',
+      params: { id: kelasId },
+    });
+  }
 
-    const lab = labTerpilih
-      ? labelUntukLab(labTerpilih.id, labTerpilih.nama)
-      : kelas.lab;
+  async function prosesBukaSesi(item: SesiAsisten) {
+    if (!asistenId || sesiDiprosesId) return;
 
-    setMenyimpan(true);
+    setSesiDiprosesId(item.id);
 
     try {
-      const hasil = await ubahKelas({
-        db,
-        kelasId: kelas.id,
-        asistenId,
-        nama,
-        lab,
-      });
+      const hasil = await bukaSesi({ db, sesiId: item.id, asistenId });
 
-      if (hasil.ok) {
-        kosongkanPilihanLaboratorium();
-        router.replace({
-          pathname: '/(asisten)/kelas',
-          params: { pesan: hasil.pesan, jenis: 'sukses' },
-        });
-      } else {
-        setBanner({ jenis: 'gagal', pesan: hasil.pesan });
+      if (!hasil.ok) {
+        Alert.alert('Gagal membuka sesi', hasil.pesan);
+        return;
       }
 
-      return hasil;
+      Alert.alert('Berhasil', hasil.pesan);
     } catch {
-      const hasilGagal: HasilAksi = {
-        ok: false,
-        pesan: 'Perubahan gagal disimpan. Periksa koneksi lalu coba lagi.',
-      };
-
-      setBanner({ jenis: 'gagal', pesan: hasilGagal.pesan });
-      return hasilGagal;
+      Alert.alert(
+        'Gagal',
+        'Terjadi kesalahan saat membuka sesi. Silakan coba lagi.',
+      );
     } finally {
-      setMenyimpan(false);
+      setSesiDiprosesId(null);
+    }
+  }
+
+  async function prosesTutupSesi(item: SesiAsisten) {
+    if (!asistenId || sesiDiprosesId) return;
+
+    Alert.alert(
+      'Tutup Sesi',
+      'Yakin ingin menutup sesi praktikum ini?',
+      [
+        { text: 'Batal', style: 'cancel' },
+        {
+          text: 'Tutup Sesi',
+          style: 'destructive',
+          onPress: () => void konfirmasiTutupSesi(item),
+        },
+      ],
+    );
+  }
+
+  async function konfirmasiTutupSesi(item: SesiAsisten) {
+    if (!asistenId || sesiDiprosesId) return;
+
+    setSesiDiprosesId(item.id);
+
+    try {
+      const hasil = await tutupSesi({ db, sesiId: item.id, asistenId });
+
+      if (!hasil.ok) {
+        Alert.alert('Gagal menutup sesi', hasil.pesan);
+        return;
+      }
+
+      Alert.alert('Berhasil', hasil.pesan);
+    } catch {
+      Alert.alert(
+        'Gagal',
+        'Terjadi kesalahan saat menutup sesi. Silakan coba lagi.',
+      );
+    } finally {
+      setSesiDiprosesId(null);
     }
   }
 
@@ -113,7 +140,7 @@ export default function EditKelasRoute() {
       <Screen>
         <EmptyState
           judul="Akun asisten belum aktif"
-          deskripsi="Gunakan akun asisten untuk mengelola kelas."
+          deskripsi="Gunakan akun asisten untuk mengelola sesi kelas."
         />
       </Screen>
     );
@@ -130,40 +157,160 @@ export default function EditKelasRoute() {
     );
   }
 
-  if (!kelas) {
+  if (hasilKelas.status === 'gagal') {
     return (
       <Screen>
         <EmptyState
-          judul="Kelas tidak ditemukan"
-          deskripsi="Kelas mungkin sudah dihapus atau kamu tidak memiliki akses."
+          judul="Kelas gagal dimuat"
+          deskripsi={
+            hasilKelas.pesanGalat ??
+            'Terjadi kesalahan saat mengambil data kelas.'
+          }
         />
       </Screen>
     );
   }
 
-  return (
-    <EditKelasScreen
-      banner={banner}
-      kelas={kelas}
-      labAwal={labAwal}
-      labTerpilih={labTerpilih}
-      menyimpan={menyimpan}
-      pesanGalatLaboratorium={galatLab?.message}
-      statusLaboratorium={
-        memuatLab ? 'memuat' : galatLab ? 'gagal' : 'siap'
-      }
-      onBatal={kembali}
-      onPilihDiMaps={() => {
-        router.push({ pathname: '/maps', params: { mode: 'select' } });
-      }}
-      onSimpan={simpan}
-      onTutupBanner={() => setBanner(null)}
-    />
-  );
-}
+  if (!kelas) {
+    return (
+      <Screen>
+        <View
+          className="w-full flex-1 self-center justify-center px-three"
+          style={{ maxWidth: MaxContentWidth }}
+        >
+          <Card>
+            <EmptyState
+              judul="Kelas tidak ditemukan"
+              deskripsi="Kelas mungkin sudah dihapus atau kamu tidak memiliki akses."
+            />
+          </Card>
+        </View>
+      </Screen>
+    );
+  }
 
-function labelUntukLab(id: string, fallback: string): string {
   return (
-    LABORATORY_OPTIONS.find((opsi) => String(opsi.id) === id)?.label ?? fallback
+    <Screen backgroundClassName="bg-backgroundElement" padded={false}>
+      <View
+        className="w-full flex-1 self-center"
+        style={{ maxWidth: MaxContentWidth }}
+      >
+        <HeaderAsisten />
+
+        <FlatList
+          data={daftarSesi}
+          keyExtractor={(item) => item.id}
+          contentContainerClassName="gap-twoHalf px-three pb-five"
+          showsVerticalScrollIndicator={false}
+          ListHeaderComponent={
+            <View className="gap-three pt-two">
+              <Pressable
+                accessibilityLabel="Kembali ke kelas"
+                accessibilityRole="button"
+                onPress={kembali}
+                className="min-h-touch flex-row items-center gap-one active:opacity-60"
+              >
+                <SymbolView
+                  name={{
+                    ios: 'chevron.left',
+                    android: 'arrow_back',
+                    web: 'arrow_back',
+                  }}
+                  size={18}
+                  tintColor={tema.textSecondary}
+                />
+
+                <Text className="text-small text-textSecondary">
+                  Kembali ke kelas
+                </Text>
+              </Pressable>
+
+              <Text
+                accessibilityRole="header"
+                className="text-title font-semibold text-text"
+              >
+                Kelola Sesi
+              </Text>
+
+              <Card tone="muted">
+                <Text className="text-body font-semibold text-text">
+                  {kelas.nama}
+                </Text>
+
+                <Text className="mt-one text-small text-textSecondary">
+                  Laboratorium kelas: {kelas.lab}
+                </Text>
+              </Card>
+
+              {pesan ? (
+                <Banner
+                  jenis={jenisPesan}
+                  pesan={pesan}
+                  onTutup={() => setPesan('')}
+                />
+              ) : null}
+
+              <Pressable
+                accessibilityLabel="Tambah sesi"
+                accessibilityRole="button"
+                onPress={bukaTambah}
+                className="min-h-button flex-row items-center justify-center gap-two rounded-pill bg-primary active:scale-95"
+              >
+                <SymbolView
+                  name={{
+                    ios: 'plus',
+                    android: 'add',
+                    web: 'add',
+                  }}
+                  size={22}
+                  tintColor={tema.primaryText}
+                />
+
+                <Text className="text-body font-semibold text-primaryText">
+                  Tambah Sesi
+                </Text>
+              </Pressable>
+            </View>
+          }
+          ListEmptyComponent={
+            hasilSesi.status === 'memuat' ? (
+              <EmptyState
+                judul="Memuat sesi"
+                deskripsi="Sedang mengambil daftar sesi kelas."
+              />
+            ) : hasilSesi.status === 'gagal' ? (
+              <EmptyState
+                judul="Sesi gagal dimuat"
+                deskripsi={
+                  hasilSesi.pesanGalat ??
+                  'Terjadi kesalahan saat mengambil sesi.'
+                }
+              />
+            ) : (
+              <EmptyState
+                judul="Belum ada sesi"
+                deskripsi="Sesi praktikum yang dibuat untuk kelas ini akan muncul di sini."
+              />
+            )
+          }
+          ListFooterComponent={
+            daftarSesi.length > 0 ? (
+              <Text className="mt-two text-small text-textSecondary">
+                Sesi yang sudah dibuka tidak dapat dibuka kembali.
+              </Text>
+            ) : undefined
+          }
+          renderItem={({ item }) => (
+            <KartuSesi
+              lab={item.lab}
+              memproses={sesiDiprosesId === item.id}
+              onBuka={() => void prosesBukaSesi(item)}
+              onTutup={() => void prosesTutupSesi(item)}
+              sesi={item}
+            />
+          )}
+        />
+      </View>
+    </Screen>
   );
 }

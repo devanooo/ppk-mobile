@@ -1,7 +1,9 @@
+
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 
 import { FormAjukanIzin, type UmpanBalik } from '@/features/izin/form-ajukan-izin';
+import type { KategoriPengajuan } from '@/features/izin/types';
 import { useSesiPeserta } from '@/features/izin/use-sesi-peserta';
 import { useSesiPraktikan } from '@/features/izin/use-sesi-praktikan';
 import { MenuProfilPraktikan } from '@/features/praktikan/menu-profil';
@@ -41,6 +43,7 @@ export default function AjukanIzinDetailScreen() {
   const peserta = useSesiPeserta(db, sesiAktif?.id, praktikanId);
 
   const [alasan, setAlasan] = useState('');
+  const [kategori, setKategori] = useState<KategoriPengajuan>('izin');
   const [sedangKirim, setSedangKirim] = useState(false);
   const [umpanBalik, setUmpanBalik] = useState<UmpanBalik | null>(null);
   const [konfirmasiTerbuka, setKonfirmasiTerbuka] = useState(false);
@@ -118,6 +121,7 @@ export default function AjukanIzinDetailScreen() {
       sesiId: sesiAktif.id,
       praktikanId,
       alasan,
+      kategori,
     });
 
     if (!hasil.ok) {
@@ -191,7 +195,11 @@ export default function AjukanIzinDetailScreen() {
     praktikanId: string;
     alasan: string;
   }) {
-    const kategori = await klasifikasiAlasan(teks);
+    const kategori = await klasifikasiAlasan(teks, {
+      sesiId: sesiUntukKlasifikasi,
+      praktikanId: uid,
+    });
+
     const simpan = await simpanHasilKlasifikasi({
       db,
       sesiId: sesiUntukKlasifikasi,
@@ -214,6 +222,7 @@ export default function AjukanIzinDetailScreen() {
       alasan={alasan}
       alasanNonaktif={alasanNonaktif}
       bolehCobaLagi={perluUlangKlasifikasi}
+      kategori={kategori}
       konfirmasiTerbuka={konfirmasiTerbuka}
       minggu={minggu}
       onCobaLagi={ulangKlasifikasi}
@@ -223,6 +232,7 @@ export default function AjukanIzinDetailScreen() {
       onTutupKonfirmasi={() => setKonfirmasiTerbuka(false)}
       onTutupUmpanBalik={() => setUmpanBalik(null)}
       onUbahAlasan={setAlasan}
+      onUbahKategori={setKategori}
       pesanGalatSesi={pesanGalat}
       profil={<MenuProfilPraktikan />}
       sedangKirim={sedangKirim}
