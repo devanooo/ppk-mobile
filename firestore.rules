@@ -1,4 +1,3 @@
-
 rules_version = '2';
 
 service cloud.firestore {
@@ -84,8 +83,6 @@ service cloud.firestore {
 
     // -----------------------------------------------------------------------
     // Laboratorium (labs)
-    // Dibaca oleh seluruh pengguna terautentikasi; pembuatan, konfigurasi
-    // lokasi/radius/keterlambatan, serta perubahan status aktif dikelola Aslab.
     // -----------------------------------------------------------------------
 
     match /labs/{labId} {
@@ -563,15 +560,17 @@ service cloud.firestore {
 
         allow create: if praktikan()
           && request.auth.uid == praktikanId
-          && request.resource.data.keys().hasAll(
-            ['praktikanId', 'alasan', 'status',
-             'klasifikasiStatus', 'dibuatPada']
-          )
-          && request.resource.data.keys().hasOnly(
-            ['praktikanId', 'alasan', 'status',
-             'klasifikasiStatus', 'dibuatPada']
-          )
+          && request.resource.data.keys().hasAll([
+            'praktikanId', 'alasan', 'kategori', 'status',
+            'klasifikasiStatus', 'dibuatPada'
+          ])
+          && request.resource.data.keys().hasOnly([
+            'praktikanId', 'alasan', 'kategori', 'status',
+            'klasifikasiStatus', 'dibuatPada'
+          ])
           && request.resource.data.praktikanId == praktikanId
+          && request.resource.data.kategori is string
+          && request.resource.data.kategori.size() > 0
           && request.resource.data.status == 'menunggu'
           && request.resource.data.klasifikasiStatus == 'menunggu'
           && request.resource.data.dibuatPada == request.time
@@ -603,10 +602,6 @@ service cloud.firestore {
 
     // -----------------------------------------------------------------------
     // Tagihan dan pembayaran denda
-    // Praktikan hanya boleh membaca tagihan/pembayaran miliknya sendiri.
-    // Aslab boleh membaca tagihan pada mata kuliahnya dan pembayaran pada lab
-    // yang ditugaskan kepadanya.
-    // Penulisan dilakukan eksklusif oleh backend Vercel melalui Admin SDK.
     // -----------------------------------------------------------------------
 
     match /tagihan/{tagihanId} {
