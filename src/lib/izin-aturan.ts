@@ -8,13 +8,20 @@
  * menyimpang.
  */
 
-import type { KlasifikasiStatus, StatusIzin } from '@/features/izin/types';
+import type {
+  KategoriPengajuan,
+  KlasifikasiStatus,
+  StatusIzin,
+} from '@/features/izin/types';
 
 export type HasilAksi = { ok: boolean; pesan: string };
 
 export const PANJANG_ALASAN = { minimum: 5, maksimum: 500 } as const;
 
+const KATEGORI_VALID: KategoriPengajuan[] = ['izin', 'sakit', 'alpha'];
+
 export const PESAN_IZIN = {
+  kategoriTidakValid: 'Kategori pengajuan tidak valid',
   alasanKosong: 'Alasan izin belum diisi',
   alasanTerlaluPendek: `Alasan minimal ${PANJANG_ALASAN.minimum} karakter`,
   alasanTerlaluPanjang: `Alasan maksimal ${PANJANG_ALASAN.maksimum} karakter`,
@@ -28,6 +35,14 @@ export const PESAN_IZIN = {
   gagalPutuskan: 'Keputusan izin gagal disimpan',
   gagalKlasifikasi: 'Hasil klasifikasi gagal disimpan',
 } as const;
+
+export function validasiKategori(kategori: string): HasilAksi {
+  if (!KATEGORI_VALID.includes(kategori as KategoriPengajuan)) {
+    return { ok: false, pesan: PESAN_IZIN.kategoriTidakValid };
+  }
+
+  return { ok: true, pesan: 'Kategori pengajuan valid' };
+}
 
 export function validasiAlasan(alasan: string): HasilAksi {
   const rapi = alasan.trim();

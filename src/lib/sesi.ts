@@ -167,6 +167,103 @@ export function validasiWaktuSesi(data: DataWaktuSesi): HasilAksiSesi {
   return { ok: true, pesan: 'Data sesi valid' };
 }
 
+const TOLERANSI_BUKA_MENIT = 15;
+
+function keTanggalWaktu(tanggal: string, jam: string): Date | null {
+  const cocokTanggal = /^(\d{4})-(\d{2})-(\d{2})$/.exec(tanggal);
+  const cocokJam = /^(\d{2}):(\d{2})$/.exec(jam);
+
+  if (!cocokTanggal || !cocokJam) return null;
+
+  const hasil = new Date(
+    Number(cocokTanggal[1]),
+    Number(cocokTanggal[2]) - 1,
+    Number(cocokTanggal[3]),
+    Number(cocokJam[1]),
+    Number(cocokJam[2]),
+    0,
+    0,
+  );
+
+  return Number.isNaN(hasil.getTime()) ? null : hasil;
+}
+
+function formatJam(date: Date): string {
+  return date.toLocaleTimeString('id-ID', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+/** Boleh membuka sesi mulai 15 menit sebelum jam mulai sampai jam selesai. */
+export function validasiWaktuBukaSesi(
+  sesi: Pick<SesiFirestore, 'tanggal' | 'jamMulai' | 'jamSelesai'>,
+  sekarang: Date = new Date(),
+): HasilAksiSesi {
+  const mulai = keTanggalWaktu(sesi.tanggal, sesi.jamMulai);
+  const selesai = keTanggalWaktu(sesi.tanggal, sesi.jamSelesai);
+
+  if (!mulai || !selesai) {
+    return { ok: false, pesan: 'Jadwal sesi tidak valid' };
+  }
+
+  const batasAwal = new Date(mulai.getTime() - TOLERANSI_BUKA_MENIT * 60_000);
+
+  if (sekarang < batasAwal) {
+    return {
+      ok: false,
+      pesan: `Sesi belum bisa dibuka. Jadwal mulai pukul ${sesi.jamMulai}.`,
+    };
+  }
+
+  if (sekarang > selesai) {
+    return {
+      ok: false,
+      pesan: `Waktu sesi sudah berakhir pukul ${sesi.jamSelesai}.`,
+    };
+  }
+
+  return { ok: true, pesan: 'Sesi dapat dibuka' };
+}
+
+/** Boleh menutup sesi mulai jam mulai sampai akhir hari pada tanggal sesi. */
+export function validasiWaktuTutupSesi(
+  sesi: Pick<SesiFirestore, 'tanggal' | 'jamMulai' | 'jamSelesai'>,
+  sekarang: Date = new Date(),
+): HasilAksiSesi {
+  const mulai = keTanggalWaktu(sesi.tanggal, sesi.jamMulai);
+
+  if (!mulai) {
+    return { ok: false, pesan: 'Jadwal sesi tidak valid' };
+  }
+
+  if (sekarang < mulai) {
+    return {
+      ok: false,
+      pesan: `Sesi belum dimulai. Jadwal mulai pukul ${sesi.jamMulai}.`,
+    };
+  }
+
+  const akhirHari = new Date(
+    mulai.getFullYear(),
+    mulai.getMonth(),
+    mulai.getDate(),
+    23,
+    59,
+    59,
+    999,
+  );
+
+  if (sekarang > akhirHari) {
+    return {
+      ok: false,
+      pesan: `Batas menutup sesi sudah lewat pukul ${formatJam(akhirHari)}.`,
+    };
+  }
+
+  return { ok: true, pesan: 'Sesi dapat ditutup' };
+}
+
 function validasiSesi(data: DataFormSesi): HasilAksiSesi {
   if (!data.kelasId.trim()) {
     return { ok: false, pesan: 'Kelas belum dipilih' };
@@ -637,6 +734,8 @@ export async function bukaSesi({
   sesiId: string;
   asistenId: string;
 }): Promise<HasilAksiSesi> {
+  let pesanValidasi = '';
+
   try {
     await runTransaction(db, async (transaksi) => {
       const rujukan = doc(db, 'sesi', sesiId);
@@ -656,6 +755,17 @@ export async function bukaSesi({
         throw new Error('TRANSISI_TIDAK_VALID');
       }
 
+      const validasi = validasiWaktuBukaSesi({
+        tanggal: String(sesi.tanggal ?? ''),
+        jamMulai: String(sesi.jamMulai ?? ''),
+        jamSelesai: String(sesi.jamSelesai ?? ''),
+      });
+
+      if (!validasi.ok) {
+        pesanValidasi = validasi.pesan;
+        throw new Error('WAKTU_TIDAK_VALID');
+      }
+
       transaksi.update(rujukan, {
         status: 'dibuka',
         dibukaPada: serverTimestamp(),
@@ -665,6 +775,10 @@ export async function bukaSesi({
     return { ok: true, pesan: 'Sesi berhasil dibuka' };
   } catch (galat) {
     if (galat instanceof Error) {
+      if (galat.message === 'WAKTU_TIDAK_VALID') {
+        return { ok: false, pesan: pesanValidasi };
+      }
+
       if (galat.message === 'SESI_TIDAK_DITEMUKAN') {
         return { ok: false, pesan: 'Sesi tidak ditemukan' };
       }
@@ -698,6 +812,8 @@ export async function tutupSesi({
   sesiId: string;
   asistenId: string;
 }): Promise<HasilAksiSesi> {
+  let pesanValidasi = '';
+
   try {
     await runTransaction(db, async (transaksi) => {
       const rujukan = doc(db, 'sesi', sesiId);
@@ -717,6 +833,17 @@ export async function tutupSesi({
         throw new Error('TRANSISI_TIDAK_VALID');
       }
 
+      const validasi = validasiWaktuTutupSesi({
+        tanggal: String(sesi.tanggal ?? ''),
+        jamMulai: String(sesi.jamMulai ?? ''),
+        jamSelesai: String(sesi.jamSelesai ?? ''),
+      });
+
+      if (!validasi.ok) {
+        pesanValidasi = validasi.pesan;
+        throw new Error('WAKTU_TIDAK_VALID');
+      }
+
       transaksi.update(rujukan, {
         status: 'ditutup',
         ditutupPada: serverTimestamp(),
@@ -726,6 +853,10 @@ export async function tutupSesi({
     return { ok: true, pesan: 'Sesi berhasil ditutup' };
   } catch (galat) {
     if (galat instanceof Error) {
+      if (galat.message === 'WAKTU_TIDAK_VALID') {
+        return { ok: false, pesan: pesanValidasi };
+      }
+
       if (galat.message === 'SESI_TIDAK_DITEMUKAN') {
         return { ok: false, pesan: 'Sesi tidak ditemukan' };
       }

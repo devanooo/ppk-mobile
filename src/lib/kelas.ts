@@ -773,6 +773,7 @@ export function dengarkanSesiKelasAslab(
       onData({ ok: true, data });
     },
     (galat) => {
+      console.error('[KELAS] Gagal memuat:', galat);
       onData({ ok: false, pesan: pesanGalatKelas(galat) });
     },
   );

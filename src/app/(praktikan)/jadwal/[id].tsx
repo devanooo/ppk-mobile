@@ -44,7 +44,12 @@ export default function DetailSesiPraktikanRoute() {
 
   return (
     <DetailSesiScreen
-      onAjukanIzin={() => router.push('/(praktikan)/izin/ajukan')}
+      onAjukanIzin={() =>
+        router.push({
+          pathname: '/(praktikan)/izin/ajukan/[id]',
+          params: { id: sesiId },
+        })
+      }
       onKembali={kembali}
       onLihatPeta={hasil.sesi?.labId ? lihatPeta : undefined}
       onScanQr={() =>

@@ -1,3 +1,4 @@
+
 import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { FlatList, Text, View } from 'react-native';
@@ -47,7 +48,7 @@ export default function RekapIndexScreen() {
 
               <Text
                 accessibilityRole="header"
-                className="mt-four text-title font-bold text-text"
+                className="mt-four text-title font-bold text-primary"
               >
                 Rekap
               </Text>
@@ -86,7 +87,9 @@ export default function RekapIndexScreen() {
               }
               tone="muted"
             >
-              <Text className="text-body font-bold text-text">{item.nama}</Text>
+              <Text className="text-body font-bold text-primary">
+                {item.nama}
+              </Text>
 
               <Text className="mt-one text-small text-textSecondary">
                 {item.lab}

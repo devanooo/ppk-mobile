@@ -60,11 +60,15 @@ export function dengarkanSesiAsisten(
         let lab = '';
 
         if (kelasId) {
-          const dokumenKelas = await getDoc(doc(db, 'kelas', kelasId));
-          const dataKelas = (dokumenKelas.data() ?? {}) as { nama?: string; lab?: string };
+          try {
+            const dokumenKelas = await getDoc(doc(db, 'kelas', kelasId));
+            const dataKelas = (dokumenKelas.data() ?? {}) as { nama?: string; lab?: string };
 
-          namaKelas = dataKelas.nama ?? '';
-          lab = data.labNama ? String(data.labNama) : (dataKelas.lab ?? '');
+            namaKelas = dataKelas.nama ?? '';
+            lab = data.labNama ? String(data.labNama) : (dataKelas.lab ?? '');
+          } catch {
+            lab = data.labNama ? String(data.labNama) : '';
+          }
         }
 
         hasil.push({

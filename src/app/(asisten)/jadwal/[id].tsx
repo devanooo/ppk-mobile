@@ -26,6 +26,8 @@ import {
 import {
   bukaSesi,
   tutupSesi,
+  validasiWaktuBukaSesi,
+  validasiWaktuTutupSesi,
 } from '@/lib/sesi';
 import { useSession } from '@/store/session-store';
 
@@ -186,6 +188,9 @@ export default function DetailSesiAsistenScreen() {
     );
   }
 
+  const validasiBuka = validasiWaktuBukaSesi(sesi);
+  const validasiTutup = validasiWaktuTutupSesi(sesi);
+
   return (
     <Screen padded={false}>
       <View
@@ -275,13 +280,22 @@ export default function DetailSesiAsistenScreen() {
 
           <View className="gap-two px-three pt-four">
             {sesi.status === 'belum-dibuka' ? (
-              <AppButton
-                label="Buka Sesi"
-                onPress={() => {
-                  setPesan('');
-                  setAksiDipilih('buka');
-                }}
-              />
+              <>
+                <AppButton
+                  disabled={!validasiBuka.ok}
+                  label="Buka Sesi"
+                  onPress={() => {
+                    setPesan('');
+                    setAksiDipilih('buka');
+                  }}
+                />
+
+                {!validasiBuka.ok ? (
+                  <Text className="text-small text-textSecondary">
+                    {validasiBuka.pesan}
+                  </Text>
+                ) : null}
+              </>
             ) : sesi.status === 'dibuka' ? (
               <>
                 <AppButton
@@ -290,6 +304,7 @@ export default function DetailSesiAsistenScreen() {
                 />
 
                 <AppButton
+                  disabled={!validasiTutup.ok}
                   label="Tutup Sesi"
                   variant="danger"
                   onPress={() => {
@@ -297,6 +312,12 @@ export default function DetailSesiAsistenScreen() {
                     setAksiDipilih('tutup');
                   }}
                 />
+
+                {!validasiTutup.ok ? (
+                  <Text className="text-small text-textSecondary">
+                    {validasiTutup.pesan}
+                  </Text>
+                ) : null}
               </>
             ) : (
               <Text className="text-small text-textSecondary">

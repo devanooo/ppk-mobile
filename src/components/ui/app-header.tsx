@@ -1,3 +1,4 @@
+
 import type { ReactNode } from 'react';
 import { Text, View } from 'react-native';
 
@@ -30,7 +31,7 @@ export function AppHeader({
   return (
     <View className={`flex-row items-center justify-between gap-three ${className}`}>
       <Text
-        className="flex-1 text-subtitle font-bold text-text"
+        className="flex-1 text-subtitle font-bold text-primary"
         numberOfLines={1}
       >
         PraktikumKU
@@ -40,7 +41,9 @@ export function AppHeader({
         {notifikasi}
 
         <View className="rounded-pill bg-backgroundSelected px-twoHalf py-one">
-          <Text className="text-caption font-semibold text-text">{LABEL_PERAN[peran]}</Text>
+          <Text className="text-caption font-medium text-primary">
+            {LABEL_PERAN[peran]}
+          </Text>
         </View>
 
         {aksi}

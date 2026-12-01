@@ -289,12 +289,14 @@ service cloud.firestore {
         && (
           aslabPengelolaKelas(kelasId)
           || (asprak() && asprakDitugaskan(kelasId))
+          || (asprak() && resource.data.asistenId == request.auth.uid)
           || (praktikan() && request.auth.uid in resource.data.pesertaIds)
         );
 
       allow list: if masuk()
         && (
-          (aslab()
+          (asprak() && resource.data.asistenId == request.auth.uid)
+          || (aslab()
             && resource.data.aslabId == request.auth.uid
             && resource.data.mataKuliahId == profil(request.auth.uid).mataKuliahId)
           || (asprak() && asprakDitugaskan(kelasId))
@@ -399,13 +401,15 @@ service cloud.firestore {
         && (
           aslabPengelolaKelas(resource.data.kelasId)
           || (asprak() && asprakDitugaskan(resource.data.kelasId))
+          || (asprak() && resource.data.asistenId == request.auth.uid)
           || (praktikan()
             && request.auth.uid in kelasSesi().pesertaIds)
         );
 
       allow list: if masuk()
         && (
-          aslabPengelolaKelas(resource.data.kelasId)
+          (asprak() && resource.data.asistenId == request.auth.uid)
+          || aslabPengelolaKelas(resource.data.kelasId)
           || (asprak() && asprakDitugaskan(resource.data.kelasId))
           || (praktikan()
             && request.auth.uid in kelasSesi().pesertaIds)
@@ -430,7 +434,6 @@ service cloud.firestore {
 
       allow update: if asprak()
         && resource.data.asistenId == request.auth.uid
-        && asprakDitugaskan(resource.data.kelasId)
         && request.resource.data.kelasId == resource.data.kelasId
         && request.resource.data.asistenId == resource.data.asistenId
         && request.resource.data.diff(resource.data).affectedKeys()
@@ -463,7 +466,10 @@ service cloud.firestore {
 
         function operatorSesi() {
           return asprak()
-            && asprakDitugaskan(sesiInduk().kelasId);
+            && (
+              asprakDitugaskan(sesiInduk().kelasId)
+              || sesiInduk().asistenId == request.auth.uid
+            );
         }
 
         function tanpaBukti() {
@@ -542,7 +548,10 @@ service cloud.firestore {
 
         function operatorKelas() {
           return asprak()
-            && asprakDitugaskan(sesiInduk().kelasId);
+            && (
+              asprakDitugaskan(sesiInduk().kelasId)
+              || sesiInduk().asistenId == request.auth.uid
+            );
         }
 
         allow read: if masuk()

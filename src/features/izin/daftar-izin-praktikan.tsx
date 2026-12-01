@@ -152,7 +152,7 @@ export function DaftarIzinPraktikan({
               <View className="mt-four flex-row gap-two">
                 <FilterSelect
                   className="shrink"
-                  label="Kategori AI"
+                  label="Saran AI"
                   nilai={filterKategori}
                   opsi={opsiKategori}
                   onPilih={onUbahFilterKategori}
