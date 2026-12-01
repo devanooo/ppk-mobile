@@ -327,6 +327,80 @@ test("Praktikan di luar kelas tidak dapat melakukan presensi", async () => {
 // IZIN DAN PRESENSI IZIN
 // --------------------------------------------------
 
+test("Praktikan terdaftar dapat membuat izin dengan kategori izin", async () => {
+  await seedDasar();
+
+  const db = testEnv.authenticatedContext("p1").firestore();
+
+  await assertSucceeds(
+    setDoc(doc(db, "sesi/s1/izin/p1"), {
+      praktikanId: "p1",
+      alasan: "Ada keperluan keluarga",
+      kategori: "izin",
+      status: "menunggu",
+      klasifikasiStatus: "menunggu",
+      dibuatPada: serverTimestamp(),
+    })
+  );
+});
+
+test("Praktikan terdaftar dapat membuat izin dengan kategori sakit", async () => {
+  await seedDasar();
+
+  const db = testEnv.authenticatedContext("p1").firestore();
+
+  await assertSucceeds(
+    setDoc(doc(db, "sesi/s1/izin/p1"), {
+      praktikanId: "p1",
+      alasan: "Sedang sakit dan tidak dapat hadir",
+      kategori: "sakit",
+      status: "menunggu",
+      klasifikasiStatus: "menunggu",
+      dibuatPada: serverTimestamp(),
+    })
+  );
+});
+
+test("Praktikan di luar kelas tidak dapat membuat izin", async () => {
+  await seedDasar();
+
+  await seed({
+    "users/p2": {
+      ...profilPraktikan,
+      nomorInduk: "24060124120002",
+    },
+  });
+
+  const db = testEnv.authenticatedContext("p2").firestore();
+
+  await assertFails(
+    setDoc(doc(db, "sesi/s1/izin/p2"), {
+      praktikanId: "p2",
+      alasan: "Ada keperluan keluarga",
+      kategori: "izin",
+      status: "menunggu",
+      klasifikasiStatus: "menunggu",
+      dibuatPada: serverTimestamp(),
+    })
+  );
+});
+
+test("Praktikan tidak dapat membuat izin tanpa kategori", async () => {
+  await seedDasar();
+
+  const db = testEnv.authenticatedContext("p1").firestore();
+
+  await assertFails(
+    setDoc(doc(db, "sesi/s1/izin/p1"), {
+      praktikanId: "p1",
+      alasan: "Ada keperluan keluarga",
+      status: "menunggu",
+      klasifikasiStatus: "menunggu",
+      dibuatPada: serverTimestamp(),
+    })
+  );
+});
+
 test("Asprak dapat menyetujui izin dan membuat presensi izin", async () => {
   await seedDasar();
 
