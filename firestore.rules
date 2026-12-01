@@ -190,15 +190,15 @@ service cloud.firestore {
       allow get: if masuk()
         && (
           request.auth.uid == userId
-          || (
-            (asprak() || aslab())
-            && resource.data.peran == 'praktikan'
-          )
+          || (asprak() && resource.data.peran == 'praktikan')
+          || (aslab() && resource.data.peran in ['praktikan', 'asprak'])
         );
 
       allow list: if masuk()
-        && (asprak() || aslab())
-        && resource.data.peran == 'praktikan';
+        && (
+          (asprak() && resource.data.peran == 'praktikan')
+          || (aslab() && resource.data.peran in ['praktikan', 'asprak'])
+        );
 
       allow create: if masuk()
         && request.auth.uid == userId
@@ -246,7 +246,8 @@ service cloud.firestore {
           /databases/$(database)/documents/users/$(request.auth.uid)
         ).data.nomorInduk == nim;
 
-      allow get, list, update, delete: if false;
+      allow get: if aslab();
+      allow list, update, delete: if false;
     }
 
     // -----------------------------------------------------------------------
