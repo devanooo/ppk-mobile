@@ -11,20 +11,24 @@ import {
   FilterSelect,
   SearchBar,
   Skeleton,
+  StatusBadge,
   TextField,
 } from '@/components/ui';
 import { useTheme } from '@/hooks/use-theme';
-import type {
-  HasilAksi,
-  KelasAslab,
-  MataKuliahInfo,
-  ProfilAnggotaKelas,
+import {
+  MAKS_ASPRAK_PER_KELAS,
+  type HasilAksi,
+  type KelasAslab,
+  type MataKuliahInfo,
+  type PenugasanAsprakKelas,
+  type ProfilAnggotaKelas,
 } from '@/lib/kelas';
 import type { Laboratorium } from '@/lib/laboratorium';
 import {
   PANJANG_NIM,
   validasiNim,
   type BarisReviewBulk,
+  type PayloadBulkAsprak,
   type PayloadBulkPraktikan,
 } from '@/lib/validasi';
 
@@ -32,7 +36,16 @@ import { KerangkaTabAslab } from './kerangka-tab-aslab';
 import { PanelBulkCsv } from './panel-bulk-csv';
 
 type SubTabDistribusi = 'praktikan' | 'asprak' | 'pindah';
-type ModePraktikan = 'kelola' | 'single' | 'bulk';
+type ModeSubTab = 'kelola' | 'single' | 'bulk';
+
+type AnggotaDihapus = {
+  jenis: 'praktikan' | 'asprak';
+  kelasId: string;
+  namaKelas: string;
+  uid: string;
+  nama: string;
+  nomorInduk: string;
+};
 
 type DistribusiAslabScreenProps = {
   daftarKelas: KelasAslab[];
@@ -55,6 +68,16 @@ type DistribusiAslabScreenProps = {
   onSimpanBulkPraktikan: (
     baris: BarisReviewBulk<PayloadBulkPraktikan>[],
   ) => Promise<HasilAksi>;
+  daftarMasterAsprak: ProfilAnggotaKelas[];
+  penugasanByKelas: Record<string, PenugasanAsprakKelas[]>;
+  statusAsprak: 'memuat' | 'siap' | 'gagal';
+  pesanGalatAsprak?: string;
+  onCobaLagiAsprak: () => void;
+  onTugaskanAsprak: (kelasId: string, asprakUid: string) => Promise<HasilAksi>;
+  onCabutAsprak: (kelasId: string, asprakUid: string) => Promise<HasilAksi>;
+  onSimpanBulkAsprak: (
+    baris: BarisReviewBulk<PayloadBulkAsprak>[],
+  ) => Promise<HasilAksi>;
 };
 
 export function DistribusiAslabScreen({
@@ -73,16 +96,34 @@ export function DistribusiAslabScreen({
   onTambahPraktikan,
   onHapusPraktikan,
   onSimpanBulkPraktikan,
+  daftarMasterAsprak,
+  penugasanByKelas,
+  statusAsprak,
+  pesanGalatAsprak,
+  onCobaLagiAsprak,
+  onTugaskanAsprak,
+  onCabutAsprak,
+  onSimpanBulkAsprak,
 }: DistribusiAslabScreenProps) {
   const tema = useTheme();
 
   const [subTab, setSubTab] = useState<SubTabDistribusi>('praktikan');
-  const [modePraktikan, setModePraktikan] = useState<ModePraktikan>('kelola');
+  const [modePraktikan, setModePraktikan] = useState<ModeSubTab>('kelola');
+  const [modeAsprak, setModeAsprak] = useState<ModeSubTab>('kelola');
+
   const [cariPeserta, setCariPeserta] = useState('');
   const [nimBaru, setNimBaru] = useState('');
+
+  const [cariKelasAsprak, setCariKelasAsprak] = useState('');
+  const [kelasTerbukaMap, setKelasTerbukaMap] = useState<
+    Record<string, boolean>
+  >({});
+  const [asprakUidDipilih, setAsprakUidDipilih] = useState('');
+
   const [menyimpan, setMenyimpan] = useState(false);
-  const [pesertaDihapus, setPesertaDihapus] =
-    useState<ProfilAnggotaKelas | null>(null);
+  const [anggotaDihapus, setAnggotaDihapus] = useState<AnggotaDihapus | null>(
+    null,
+  );
   const [umpanBalik, setUmpanBalik] = useState<{
     jenis: 'sukses' | 'gagal';
     pesan: string;
@@ -98,6 +139,18 @@ export function DistribusiAslabScreen({
         label: item.nama,
       })),
     [daftarKelas],
+  );
+
+  const opsiKelasDenganKuota = useMemo(
+    () =>
+      daftarKelas.map((item) => {
+        const jumlah = (penugasanByKelas[item.id] ?? []).length;
+        return {
+          nilai: item.id,
+          label: `${item.nama} (${jumlah}/${MAKS_ASPRAK_PER_KELAS} Aktif)`,
+        };
+      }),
+    [daftarKelas, penugasanByKelas],
   );
 
   const matkulUntukCsv = useMemo(
@@ -138,7 +191,38 @@ export function DistribusiAslabScreen({
     );
   }, [cariPeserta, daftarPeserta]);
 
+  const kelasAsprakTersaring = useMemo(() => {
+    const kueri = cariKelasAsprak.trim().toLowerCase();
+    if (!kueri) return daftarKelas;
+    return daftarKelas.filter(
+      (item) =>
+        item.nama.toLowerCase().includes(kueri) ||
+        item.lab.toLowerCase().includes(kueri),
+    );
+  }, [cariKelasAsprak, daftarKelas]);
+
+  const asprakAktifDiKelas = useMemo(
+    () => (kelasAktif ? (penugasanByKelas[kelasAktif.id] ?? []) : []),
+    [kelasAktif, penugasanByKelas],
+  );
+
+  const kandidatAsprakTersedia = useMemo(() => {
+    const aktifSet = new Set(asprakAktifDiKelas.map((item) => item.uid));
+    return daftarMasterAsprak.filter((item) => !aktifSet.has(item.uid));
+  }, [asprakAktifDiKelas, daftarMasterAsprak]);
+
+  const kandidatDipilih =
+    kandidatAsprakTersedia.find((item) => item.uid === asprakUidDipilih) ??
+    kandidatAsprakTersedia[0];
+
   const nimValid = validasiNim(nimBaru).ok;
+
+  function toggleExpandKelas(kelasId: string) {
+    setKelasTerbukaMap((sebelum) => ({
+      ...sebelum,
+      [kelasId]: !sebelum[kelasId],
+    }));
+  }
 
   async function aksiTambahPraktikan() {
     if (!kelasAktif || !nimValid || menyimpan) return;
@@ -157,14 +241,34 @@ export function DistribusiAslabScreen({
     }
   }
 
-  async function aksiKonfirmasiHapus() {
-    if (!kelasAktif || !pesertaDihapus || menyimpan) return;
+  async function aksiTugaskanAsprak() {
+    if (!kelasAktif || !kandidatDipilih || menyimpan) return;
 
     setMenyimpan(true);
-    const hasil = await onHapusPraktikan(kelasAktif.id, pesertaDihapus.uid);
+    const hasil = await onTugaskanAsprak(kelasAktif.id, kandidatDipilih.uid);
     setMenyimpan(false);
 
-    setPesertaDihapus(null);
+    setUmpanBalik({
+      jenis: hasil.ok ? 'sukses' : 'gagal',
+      pesan: hasil.pesan,
+    });
+
+    if (hasil.ok) {
+      setAsprakUidDipilih('');
+    }
+  }
+
+  async function aksiKonfirmasiHapus() {
+    if (!anggotaDihapus || menyimpan) return;
+
+    setMenyimpan(true);
+    const hasil =
+      anggotaDihapus.jenis === 'praktikan'
+        ? await onHapusPraktikan(anggotaDihapus.kelasId, anggotaDihapus.uid)
+        : await onCabutAsprak(anggotaDihapus.kelasId, anggotaDihapus.uid);
+    setMenyimpan(false);
+
+    setAnggotaDihapus(null);
     setUmpanBalik({
       jenis: hasil.ok ? 'sukses' : 'gagal',
       pesan: hasil.pesan,
@@ -412,7 +516,17 @@ export function DistribusiAslabScreen({
                               accessibilityLabel={`Hapus ${peserta.nama} dari kelas`}
                               accessibilityRole="button"
                               disabled={menyimpan}
-                              onPress={() => setPesertaDihapus(peserta)}
+                              onPress={() =>
+                                kelasAktif &&
+                                setAnggotaDihapus({
+                                  jenis: 'praktikan',
+                                  kelasId: kelasAktif.id,
+                                  namaKelas: kelasAktif.nama,
+                                  uid: peserta.uid,
+                                  nama: peserta.nama,
+                                  nomorInduk: peserta.nomorInduk,
+                                })
+                              }
                               className="min-h-touch justify-center px-two active:opacity-60"
                             >
                               <Text className="text-small font-semibold text-danger">
@@ -431,23 +545,269 @@ export function DistribusiAslabScreen({
         ) : null}
 
         {subTab === 'asprak' ? (
-          <Card tone="muted">
-            <EmptyState
-              deskripsi="Penugasan maksimal 2 Asprak aktif per kelas akan diaktifkan pada Tahap 5."
-              ikon={
-                <SymbolView
-                  name={{
-                    ios: 'person.2.badge.gearshape',
-                    android: 'group',
-                    web: 'group',
-                  }}
-                  size={32}
-                  tintColor={tema.primary}
+          <View className="gap-three">
+            <View className="flex-row gap-two">
+              <AppButton
+                accessibilityLabel="Kelola penugasan Asprak per kelas"
+                className="flex-1"
+                label="Kelola"
+                onPress={() => setModeAsprak('kelola')}
+                size="sm"
+                variant={modeAsprak === 'kelola' ? 'primary' : 'secondary'}
+              />
+              <AppButton
+                accessibilityLabel="Tugaskan satu Asprak ke kelas"
+                className="flex-1"
+                label="+ Single"
+                onPress={() => setModeAsprak('single')}
+                size="sm"
+                variant={modeAsprak === 'single' ? 'primary' : 'secondary'}
+              />
+              <AppButton
+                accessibilityLabel="Impor massal penugasan Asprak lewat CSV"
+                className="flex-1"
+                label="Bulk CSV"
+                onPress={() => setModeAsprak('bulk')}
+                size="sm"
+                variant={modeAsprak === 'bulk' ? 'primary' : 'secondary'}
+              />
+            </View>
+
+            {statusKelas === 'memuat' || statusAsprak === 'memuat' ? (
+              <View className="gap-two">
+                <Skeleton className="h-24 w-full rounded-lg" />
+                <Skeleton className="h-24 w-full rounded-lg" />
+              </View>
+            ) : null}
+
+            {statusKelas === 'gagal' || statusAsprak === 'gagal' ? (
+              <Card tone="muted" className="gap-three">
+                <Banner
+                  jenis="gagal"
+                  pesan={
+                    pesanGalatKelas ??
+                    pesanGalatAsprak ??
+                    'Gagal memuat data penugasan Asprak.'
+                  }
                 />
-              }
-              judul="Penugasan Asprak"
-            />
-          </Card>
+                <AppButton
+                  accessibilityLabel="Muat ulang penugasan Asprak"
+                  label="Coba Lagi"
+                  onPress={() => {
+                    onCobaLagiKelas();
+                    onCobaLagiAsprak();
+                  }}
+                  variant="secondary"
+                />
+              </Card>
+            ) : null}
+
+            {statusKelas === 'siap' &&
+            statusAsprak === 'siap' &&
+            daftarKelas.length === 0 ? (
+              <Card tone="muted">
+                <EmptyState
+                  deskripsi="Buat kelas praktikum terlebih dahulu di tab Lab sebelum menugaskan Asprak."
+                  judul="Belum ada kelas"
+                />
+              </Card>
+            ) : null}
+
+            {statusKelas === 'siap' &&
+            statusAsprak === 'siap' &&
+            daftarKelas.length > 0 ? (
+              modeAsprak === 'bulk' ? (
+                <PanelBulkCsv
+                  jenis="asprak"
+                  kelasList={kelasUntukCsv}
+                  matkulList={matkulUntukCsv}
+                  onSelesaiSimpan={(pesan) => {
+                    setUmpanBalik({ jenis: 'sukses', pesan });
+                    setModeAsprak('kelola');
+                  }}
+                  onSimpanAsprak={onSimpanBulkAsprak}
+                  ruangLabList={labUntukCsv}
+                />
+              ) : modeAsprak === 'single' ? (
+                <Card tone="muted" className="gap-three">
+                  <View className="flex-row items-center justify-between gap-two">
+                    <Text className="flex-1 text-subtitle font-semibold text-text">
+                      Tugaskan Asprak ke Kelas
+                    </Text>
+                    {kelasAktif ? (
+                      <StatusBadge
+                        label={`${asprakAktifDiKelas.length}/${MAKS_ASPRAK_PER_KELAS} Aktif`}
+                        tone={
+                          asprakAktifDiKelas.length >= MAKS_ASPRAK_PER_KELAS
+                            ? 'success'
+                            : 'warning'
+                        }
+                      />
+                    ) : null}
+                  </View>
+
+                  <FilterSelect
+                    label="Pilih Kelas"
+                    nilai={kelasAktif?.id ?? ''}
+                    onPilih={onPilihKelas}
+                    opsi={opsiKelasDenganKuota}
+                    tampilkanNilai
+                  />
+
+                  <FilterSelect
+                    label="Pilih Asprak"
+                    nilai={kandidatDipilih?.uid ?? ''}
+                    onPilih={setAsprakUidDipilih}
+                    opsi={kandidatAsprakTersedia.map((item) => ({
+                      nilai: item.uid,
+                      label: `${item.nama} (${item.nomorInduk})`,
+                    }))}
+                    tampilkanNilai
+                  />
+
+                  <AppButton
+                    accessibilityLabel="Tugaskan Asprak ke kelas"
+                    disabled={
+                      !kelasAktif ||
+                      !kandidatDipilih ||
+                      asprakAktifDiKelas.length >= MAKS_ASPRAK_PER_KELAS ||
+                      menyimpan
+                    }
+                    disabledReason={
+                      !kelasAktif
+                        ? 'Pilih kelas tujuan terlebih dahulu'
+                        : asprakAktifDiKelas.length >= MAKS_ASPRAK_PER_KELAS
+                          ? `Maksimal ${MAKS_ASPRAK_PER_KELAS} Asprak aktif per kelas`
+                          : !kandidatDipilih
+                            ? 'Semua akun Asprak sudah bertugas di kelas ini'
+                            : undefined
+                    }
+                    fullWidth
+                    label="Tugaskan Asprak"
+                    loading={menyimpan}
+                    onPress={() => void aksiTugaskanAsprak()}
+                  />
+                </Card>
+              ) : (
+                <View className="gap-three">
+                  <SearchBar
+                    accessibilityLabel="Cari kelas berdasarkan nama kelas atau lab"
+                    nilai={cariKelasAsprak}
+                    onUbah={setCariKelasAsprak}
+                    placeholder="Cari nama kelas atau lab..."
+                  />
+
+                  {kelasAsprakTersaring.length === 0 ? (
+                    <Card tone="muted">
+                      <EmptyState
+                        deskripsi="Ubah kata kunci pencarian untuk melihat kelas lainnya."
+                        judul="Kelas tidak ditemukan"
+                      />
+                    </Card>
+                  ) : (
+                    <View className="gap-two">
+                      {kelasAsprakTersaring.map((kelas) => {
+                        const daftarAsprakKelas =
+                          penugasanByKelas[kelas.id] ?? [];
+                        const terbuka = Boolean(kelasTerbukaMap[kelas.id]);
+                        const penuh =
+                          daftarAsprakKelas.length >= MAKS_ASPRAK_PER_KELAS;
+
+                        return (
+                          <Card key={kelas.id} tone="default" className="gap-two">
+                            <Pressable
+                              accessibilityLabel={`${terbuka ? 'Tutup' : 'Lihat'} detail Asprak ${kelas.nama}`}
+                              accessibilityRole="button"
+                              onPress={() => toggleExpandKelas(kelas.id)}
+                              className="min-h-touch flex-row items-center justify-between gap-two active:opacity-70"
+                            >
+                              <View className="flex-1">
+                                <Text className="text-body font-semibold text-text">
+                                  {kelas.nama}
+                                </Text>
+                                <Text className="text-caption text-textSecondary">
+                                  Lab: {kelas.lab}
+                                </Text>
+                              </View>
+
+                              <View className="flex-row items-center gap-two">
+                                <StatusBadge
+                                  label={`${daftarAsprakKelas.length}/${MAKS_ASPRAK_PER_KELAS} Aktif`}
+                                  tone={penuh ? 'success' : 'warning'}
+                                />
+                                <SymbolView
+                                  name={{
+                                    ios: terbuka
+                                      ? 'chevron.up'
+                                      : 'chevron.down',
+                                    android: terbuka
+                                      ? 'expand_less'
+                                      : 'expand_more',
+                                    web: terbuka
+                                      ? 'expand_less'
+                                      : 'expand_more',
+                                  }}
+                                  size={20}
+                                  tintColor={tema.textSecondary}
+                                />
+                              </View>
+                            </Pressable>
+
+                            {terbuka ? (
+                              <View className="gap-two border-t border-border pt-two">
+                                {daftarAsprakKelas.length === 0 ? (
+                                  <Text className="text-small text-textSecondary">
+                                    Belum ada Asprak ditugaskan di kelas ini.
+                                  </Text>
+                                ) : (
+                                  daftarAsprakKelas.map((asprak, indeks) => (
+                                    <View
+                                      key={asprak.uid}
+                                      className="flex-row items-center justify-between gap-two rounded-md border border-border bg-surfaceMuted px-twoHalf py-two"
+                                    >
+                                      <View className="flex-1">
+                                        <Text className="text-body font-semibold text-text">
+                                          Asprak {indeks + 1}: {asprak.nama}
+                                        </Text>
+                                        <Text className="text-caption text-textSecondary">
+                                          {asprak.nomorInduk}
+                                        </Text>
+                                      </View>
+
+                                      <Pressable
+                                        accessibilityLabel={`Cabut penugasan ${asprak.nama} dari ${kelas.nama}`}
+                                        accessibilityRole="button"
+                                        disabled={menyimpan}
+                                        onPress={() =>
+                                          setAnggotaDihapus({
+                                            jenis: 'asprak',
+                                            kelasId: kelas.id,
+                                            namaKelas: kelas.nama,
+                                            uid: asprak.uid,
+                                            nama: asprak.nama,
+                                            nomorInduk: asprak.nomorInduk,
+                                          })
+                                        }
+                                        className="min-h-touch justify-center px-two active:opacity-60"
+                                      >
+                                        <Text className="text-small font-semibold text-danger">
+                                          Cabut
+                                        </Text>
+                                      </Pressable>
+                                    </View>
+                                  ))
+                                )}
+                              </View>
+                            ) : null}
+                          </Card>
+                        );
+                      })}
+                    </View>
+                  )}
+                </View>
+              )
+            ) : null}
+          </View>
         ) : null}
 
         {subTab === 'pindah' ? (
@@ -474,18 +834,26 @@ export function DistribusiAslabScreen({
       <BottomSheet
         bahaya
         deskripsi={
-          pesertaDihapus && kelasAktif
-            ? `${pesertaDihapus.nama} (${pesertaDihapus.nomorInduk}) akan dihapus dari ${kelasAktif.nama}.`
+          anggotaDihapus
+            ? anggotaDihapus.jenis === 'praktikan'
+              ? `${anggotaDihapus.nama} (${anggotaDihapus.nomorInduk}) akan dihapus dari ${anggotaDihapus.namaKelas}.`
+              : `Penugasan ${anggotaDihapus.nama} (${anggotaDihapus.nomorInduk}) di ${anggotaDihapus.namaKelas} akan dinonaktifkan.`
             : undefined
         }
-        judul="Hapus Praktikan dari Kelas?"
+        judul={
+          anggotaDihapus?.jenis === 'asprak'
+            ? 'Cabut Penugasan Asprak?'
+            : 'Hapus Praktikan dari Kelas?'
+        }
         labelBatal="Batal"
-        labelKonfirmasi="Ya, Hapus"
+        labelKonfirmasi={
+          anggotaDihapus?.jenis === 'asprak' ? 'Ya, Cabut' : 'Ya, Hapus'
+        }
         onClose={() => {
-          if (!menyimpan) setPesertaDihapus(null);
+          if (!menyimpan) setAnggotaDihapus(null);
         }}
         onKonfirmasi={() => void aksiKonfirmasiHapus()}
-        visible={pesertaDihapus !== null}
+        visible={anggotaDihapus !== null}
       />
     </KerangkaTabAslab>
   );
