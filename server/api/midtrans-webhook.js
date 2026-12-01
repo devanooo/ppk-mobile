@@ -14,6 +14,11 @@ const { db } = require('../lib/admin');
 const { aksiUntukTagihan, petakanStatus, signatureSah } = require('../lib/midtrans');
 
 async function tangani(req, res) {
+  if (req.method === 'GET' || req.method === 'HEAD') {
+    res.status(200).json({ ok: true });
+    return;
+  }
+
   if (req.method !== 'POST') {
     res.status(405).json({ pesan: 'Gunakan POST.' });
     return;
@@ -23,6 +28,16 @@ async function tangani(req, res) {
 
   if (!badan || typeof badan !== 'object') {
     res.status(400).json({ pesan: 'Badan permintaan tidak valid.' });
+    return;
+  }
+
+  // Ping uji dari Midtrans Dashboard memakai prefix `payment_notif_test_` dan
+  // tidak pernah menyentuh data transaksi maupun tagihan di Firestore.
+  if (
+    typeof badan.order_id === 'string' &&
+    badan.order_id.startsWith('payment_notif_test_')
+  ) {
+    res.status(200).json({ ok: true, uji: true });
     return;
   }
 
