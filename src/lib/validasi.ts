@@ -157,7 +157,6 @@ export type PayloadBulkPraktikan = {
 export type PayloadBulkAsprak = {
   nomorInduk: string;
   namaKelas: string;
-  namaAsprak: string;
 };
 
 export type InfoMatkulValidasi = {
@@ -215,15 +214,15 @@ export const TEMPLATE_CSV: Record<
     namaFile: 'template-bulk-asprak-kelas.csv',
     judul: 'Template Asprak ke Lab (Kelas)',
     isi: [
-      'nomor_induk,nama_kelas,nama_asprak',
-      '24060121120001,Dasar Pemrograman - Kelas A,Bima Sakti',
-      '24060121120002,Dasar Pemrograman - Kelas A,Nadia Putri',
+      'nomor_induk,nama_kelas',
+      '24060121120001,Dasar Pemrograman - Kelas A',
+      '24060121120002,Dasar Pemrograman - Kelas A',
     ].join('\n'),
     contohBermasalah: [
-      'nomor_induk,nama_kelas,nama_asprak',
-      '24060121120001,Dasar Pemrograman - Kelas A,Bima Sakti',
-      ',Dasar Pemrograman - Kelas A,Tanpa Nomor Induk',
-      '24060121120099,Kelas Tidak Ada,Asprak Baru',
+      'nomor_induk,nama_kelas',
+      '24060121120001,Dasar Pemrograman - Kelas A',
+      ',Dasar Pemrograman - Kelas A',
+      '24060121120099,Kelas Tidak Ada',
     ].join('\n'),
   },
 };
@@ -389,6 +388,11 @@ export function validasiBarisBulkAsprak(
 
   if (!data.nomorInduk.trim()) {
     galat.push('Nomor induk Asprak masih kosong');
+  } else {
+    const cekNim = validasiNim(data.nomorInduk);
+    if (!cekNim.ok) {
+      galat.push(`Nomor induk Asprak harus ${PANJANG_NIM} digit angka`);
+    }
   }
 
   if (!data.namaKelas.trim()) {
@@ -471,7 +475,6 @@ export function parseCsvBulkAsprak(
     const data: PayloadBulkAsprak = {
       nomorInduk: kolom[0] ?? '',
       namaKelas: kolom[1] ?? '',
-      namaAsprak: kolom[2] ?? '',
     };
     const galat = validasiBarisBulkAsprak(data, kelasTersedia);
     return {

@@ -71,9 +71,8 @@ const LABEL_KOLOM: Record<JenisBulkInsert, Record<string, string>> = {
     namaKelas: 'Nama Kelas Tujuan',
   },
   asprak: {
-    nomorInduk: 'Nomor Induk Asprak',
+    nomorInduk: 'Nomor Induk Asprak (14 digit)',
     namaKelas: 'Nama Kelas Tujuan',
-    namaAsprak: 'Nama Asprak (opsional)',
   },
 };
 
@@ -126,6 +125,16 @@ export function PanelBulkCsv({
         'nim,nama_kelas',
         `24060123120001,${kelas1}`,
         `24060123120002,${kelas2}`,
+      ].join('\n');
+    }
+
+    if (jenis === 'asprak' && kelasList.length > 0) {
+      const kelas1 = kelasList[0].nama;
+
+      return [
+        'nomor_induk,nama_kelas',
+        `24060121120001,${kelas1}`,
+        `24060121120002,${kelas1}`,
       ].join('\n');
     }
 
