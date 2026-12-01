@@ -8,11 +8,9 @@ import {
   BottomSheet,
   Card,
   EmptyState,
-  FilterSelect,
   SearchBar,
   Skeleton,
   StatusBadge,
-  TextField,
 } from '@/components/ui';
 import { useTheme } from '@/hooks/use-theme';
 import {
@@ -24,12 +22,10 @@ import {
   type ProfilAnggotaKelas,
 } from '@/lib/kelas';
 import type { Laboratorium } from '@/lib/laboratorium';
-import {
-  PANJANG_NIM,
-  validasiNim,
-  type BarisReviewBulk,
-  type PayloadBulkAsprak,
-  type PayloadBulkPraktikan,
+import type {
+  BarisReviewBulk,
+  PayloadBulkAsprak,
+  PayloadBulkPraktikan,
 } from '@/lib/validasi';
 
 import { KerangkaTabAslab } from './kerangka-tab-aslab';
@@ -70,6 +66,7 @@ type DistribusiAslabScreenProps = {
   onSimpanBulkPraktikan: (
     baris: BarisReviewBulk<PayloadBulkPraktikan>[],
   ) => Promise<HasilAksi>;
+  daftarMasterPraktikan: ProfilAnggotaKelas[];
   daftarMasterAsprak: ProfilAnggotaKelas[];
   penugasanByKelas: Record<string, PenugasanAsprakKelas[]>;
   statusAsprak: 'memuat' | 'siap' | 'gagal';
@@ -114,6 +111,7 @@ export function DistribusiAslabScreen({
   onTambahPraktikan,
   onHapusPraktikan,
   onSimpanBulkPraktikan,
+  daftarMasterPraktikan,
   daftarMasterAsprak,
   penugasanByKelas,
   statusAsprak,
@@ -138,7 +136,7 @@ export function DistribusiAslabScreen({
   const [modeAsprak, setModeAsprak] = useState<ModeSubTab>('kelola');
 
   const [cariPeserta, setCariPeserta] = useState('');
-  const [nimBaru, setNimBaru] = useState('');
+  const [praktikanUidDipilih, setPraktikanUidDipilih] = useState('');
 
   const [cariKelasAsprak, setCariKelasAsprak] = useState('');
   const [kelasTerbukaMap, setKelasTerbukaMap] = useState<
@@ -168,6 +166,7 @@ export function DistribusiAslabScreen({
       daftarKelas.map((item) => ({
         nilai: item.id,
         label: item.nama,
+        sublabel: `Lab: ${item.lab}`,
       })),
     [daftarKelas],
   );
@@ -178,7 +177,8 @@ export function DistribusiAslabScreen({
         const jumlah = (penugasanByKelas[item.id] ?? []).length;
         return {
           nilai: item.id,
-          label: `${item.nama} (${jumlah}/${MAKS_ASPRAK_PER_KELAS} Aktif)`,
+          label: item.nama,
+          sublabel: `Lab: ${item.lab} · ${jumlah}/${MAKS_ASPRAK_PER_KELAS} Aktif`,
         };
       }),
     [daftarKelas, penugasanByKelas],
@@ -245,6 +245,16 @@ export function DistribusiAslabScreen({
   const kandidatDipilih =
     kandidatAsprakTersedia.find((item) => item.uid === asprakUidDipilih) ??
     kandidatAsprakTersedia[0];
+
+  const kandidatPraktikanTersedia = useMemo(() => {
+    const pesertaSet = new Set(kelasAktif?.pesertaIds ?? []);
+    return daftarMasterPraktikan.filter((item) => !pesertaSet.has(item.uid));
+  }, [daftarMasterPraktikan, kelasAktif]);
+
+  const kandidatPraktikanDipilih =
+    kandidatPraktikanTersedia.find(
+      (item) => item.uid === praktikanUidDipilih,
+    ) ?? kandidatPraktikanTersedia[0];
 
   const kelasAsalPindah =
     daftarKelas.find((k) => k.id === kelasAsalPindahId) ?? daftarKelas[0];
@@ -343,8 +353,6 @@ export function DistribusiAslabScreen({
           ? `Kelas tujuan sudah memiliki ${MAKS_ASPRAK_PER_KELAS}/${MAKS_ASPRAK_PER_KELAS} Asprak aktif`
           : undefined;
 
-  const nimValid = validasiNim(nimBaru).ok;
-
   function toggleExpandKelas(kelasId: string) {
     setKelasTerbukaMap((sebelum) => ({
       ...sebelum,
@@ -353,10 +361,13 @@ export function DistribusiAslabScreen({
   }
 
   async function aksiTambahPraktikan() {
-    if (!kelasAktif || !nimValid || menyimpan) return;
+    if (!kelasAktif || !kandidatPraktikanDipilih || menyimpan) return;
 
     setMenyimpan(true);
-    const hasil = await onTambahPraktikan(kelasAktif.id, nimBaru.trim());
+    const hasil = await onTambahPraktikan(
+      kelasAktif.id,
+      kandidatPraktikanDipilih.nomorInduk,
+    );
     setMenyimpan(false);
 
     setUmpanBalik({
@@ -365,7 +376,7 @@ export function DistribusiAslabScreen({
     });
 
     if (hasil.ok) {
-      setNimBaru('');
+      setPraktikanUidDipilih('');
     }
   }
 
@@ -563,33 +574,49 @@ export function DistribusiAslabScreen({
                     Tambah Praktikan ke Kelas
                   </Text>
 
-                  <FilterSelect
-                    label="Pilih Kelas"
-                    nilai={kelasAktif?.id ?? ''}
-                    onPilih={onPilihKelas}
-                    opsi={opsiKelas}
-                    tampilkanNilai
-                  />
+                  <View className="gap-one">
+                    <Text className="text-caption font-medium text-textSecondary">
+                      Pilih Kelas
+                    </Text>
+                    <PilihDropdownCari
+                      label="Pilih Kelas"
+                      nilai={kelasAktif?.id ?? ''}
+                      onPilih={onPilihKelas}
+                      opsi={opsiKelas}
+                      placeholder="Pilih kelas tujuan"
+                      placeholderCari="Cari nama kelas atau lab..."
+                    />
+                  </View>
 
-                  <TextField
-                    helper={`Tepat ${PANJANG_NIM} digit angka`}
-                    inputMode="numeric"
-                    label="NIM Praktikan"
-                    maxLength={PANJANG_NIM}
-                    onChangeText={setNimBaru}
-                    placeholder="24060123140099"
-                    showCounter
-                    value={nimBaru}
-                  />
+                  <View className="gap-one">
+                    <Text className="text-caption font-medium text-textSecondary">
+                      Pilih Praktikan
+                    </Text>
+                    <PilihDropdownCari
+                      label="Pilih Praktikan"
+                      nilai={kandidatPraktikanDipilih?.uid ?? ''}
+                      onPilih={setPraktikanUidDipilih}
+                      opsi={kandidatPraktikanTersedia.map((item) => ({
+                        nilai: item.uid,
+                        label: item.nama,
+                        sublabel: item.nomorInduk,
+                      }))}
+                      pesanKosong="Semua akun praktikan sudah terdaftar di kelas ini atau tidak ada yang cocok."
+                      placeholder="Pilih praktikan"
+                      placeholderCari="Cari nama atau NIM praktikan..."
+                    />
+                  </View>
 
                   <AppButton
                     accessibilityLabel="Tambahkan praktikan ke kelas"
-                    disabled={!kelasAktif || !nimValid || menyimpan}
+                    disabled={
+                      !kelasAktif || !kandidatPraktikanDipilih || menyimpan
+                    }
                     disabledReason={
                       !kelasAktif
                         ? 'Pilih kelas tujuan terlebih dahulu'
-                        : !nimValid
-                          ? `Masukkan NIM ${PANJANG_NIM} digit angka`
+                        : !kandidatPraktikanDipilih
+                          ? 'Semua akun praktikan sudah terdaftar di kelas ini'
                           : undefined
                     }
                     fullWidth
@@ -601,13 +628,19 @@ export function DistribusiAslabScreen({
               ) : (
                 <View className="gap-three">
                   <Card tone="muted" className="gap-two">
-                    <FilterSelect
-                      label="Pilih Kelas"
-                      nilai={kelasAktif?.id ?? ''}
-                      onPilih={onPilihKelas}
-                      opsi={opsiKelas}
-                      tampilkanNilai
-                    />
+                    <View className="gap-one">
+                      <Text className="text-caption font-medium text-textSecondary">
+                        Pilih Kelas
+                      </Text>
+                      <PilihDropdownCari
+                        label="Pilih Kelas"
+                        nilai={kelasAktif?.id ?? ''}
+                        onPilih={onPilihKelas}
+                        opsi={opsiKelas}
+                        placeholder="Pilih kelas"
+                        placeholderCari="Cari nama kelas atau lab..."
+                      />
+                    </View>
                     <Text className="text-caption text-textSecondary">
                       Total peserta terdaftar: {daftarPeserta.length} praktikan
                     </Text>
@@ -810,24 +843,38 @@ export function DistribusiAslabScreen({
                     ) : null}
                   </View>
 
-                  <FilterSelect
-                    label="Pilih Kelas"
-                    nilai={kelasAktif?.id ?? ''}
-                    onPilih={onPilihKelas}
-                    opsi={opsiKelasDenganKuota}
-                    tampilkanNilai
-                  />
+                  <View className="gap-one">
+                    <Text className="text-caption font-medium text-textSecondary">
+                      Pilih Kelas
+                    </Text>
+                    <PilihDropdownCari
+                      label="Pilih Kelas"
+                      nilai={kelasAktif?.id ?? ''}
+                      onPilih={onPilihKelas}
+                      opsi={opsiKelasDenganKuota}
+                      placeholder="Pilih kelas tujuan"
+                      placeholderCari="Cari nama kelas atau lab..."
+                    />
+                  </View>
 
-                  <FilterSelect
-                    label="Pilih Asprak"
-                    nilai={kandidatDipilih?.uid ?? ''}
-                    onPilih={setAsprakUidDipilih}
-                    opsi={kandidatAsprakTersedia.map((item) => ({
-                      nilai: item.uid,
-                      label: `${item.nama} (${item.nomorInduk})`,
-                    }))}
-                    tampilkanNilai
-                  />
+                  <View className="gap-one">
+                    <Text className="text-caption font-medium text-textSecondary">
+                      Pilih Asprak
+                    </Text>
+                    <PilihDropdownCari
+                      label="Pilih Asprak"
+                      nilai={kandidatDipilih?.uid ?? ''}
+                      onPilih={setAsprakUidDipilih}
+                      opsi={kandidatAsprakTersedia.map((item) => ({
+                        nilai: item.uid,
+                        label: item.nama,
+                        sublabel: item.nomorInduk,
+                      }))}
+                      pesanKosong="Semua akun Asprak sudah bertugas di kelas ini atau tidak ada yang cocok."
+                      placeholder="Pilih Asprak"
+                      placeholderCari="Cari nama atau nomor induk Asprak..."
+                    />
+                  </View>
 
                   <AppButton
                     accessibilityLabel="Tugaskan Asprak ke kelas"

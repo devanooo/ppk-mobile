@@ -333,7 +333,7 @@ service cloud.firestore {
         )
         && request.resource.data.pesertaIds is list;
 
-      allow delete: if false;
+      allow delete: if aslabPengelolaKelas(kelasId);
 
       match /penugasanAsprak/{asprakUid} {
         function kelasInduk() {
