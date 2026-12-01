@@ -7,8 +7,12 @@
 import {
   PANJANG_NIM,
   PESAN_VALIDASI,
+  apakahDalamRentangWaktu,
   buatNamaKelasMatkul,
   ekstrakKodeKelas,
+  formatLabelRentangPatokan,
+  geserTanggalPatokan,
+  hitungPraktikanUnik,
   lewatiHeaderCsv,
   parseCsv,
   parseCsvBulkKelas,
@@ -90,5 +94,74 @@ pastikan(hasilBulk.length === 3, 'parseCsvBulkKelas harus memproses 3 baris data
 pastikan(hasilBulk[0].status === 'diterima', 'baris valid harus berstatus diterima');
 pastikan(hasilBulk[1].status === 'ditolak', 'baris kelas kosong harus ditolak');
 pastikan(hasilBulk[2].status === 'ditolak', 'baris duplikat kelas harus ditolak');
+
+// Filter waktu (Hari Ini / Minggu Ini / Bulan Ini) untuk Dashboard & Monitoring Aslab.
+const patokanRabu = new Date(2026, 11, 2, 10, 0, 0); // Rabu, 2 Des 2026
+pastikan(
+  apakahDalamRentangWaktu('2026-12-02', 'hari', patokanRabu),
+  'tanggal sama masuk rentang hari',
+);
+pastikan(
+  !apakahDalamRentangWaktu('2026-12-03', 'hari', patokanRabu),
+  'tanggal berbeda tidak masuk rentang hari',
+);
+pastikan(
+  apakahDalamRentangWaktu('2026-12-02', 'minggu', patokanRabu),
+  'hari awal (Rabu) masuk rentang 7 hari',
+);
+pastikan(
+  apakahDalamRentangWaktu('2026-12-08', 'minggu', patokanRabu),
+  'hari ketujuh (Selasa) masuk rentang 7 hari',
+);
+pastikan(
+  !apakahDalamRentangWaktu('2026-12-01', 'minggu', patokanRabu),
+  'hari sebelum tanggal patokan tidak masuk rentang 7 hari',
+);
+pastikan(
+  !apakahDalamRentangWaktu('2026-12-09', 'minggu', patokanRabu),
+  'hari kedelapan (Rabu berikutnya) tidak masuk rentang 7 hari',
+);
+pastikan(
+  apakahDalamRentangWaktu('2026-12-31', 'bulan', patokanRabu),
+  'akhir bulan yang sama masuk rentang bulan',
+);
+pastikan(
+  !apakahDalamRentangWaktu('2026-11-30', 'bulan', patokanRabu),
+  'bulan sebelumnya tidak masuk rentang bulan',
+);
+pastikan(
+  !apakahDalamRentangWaktu('2026-02-30', 'bulan', patokanRabu),
+  'tanggal kalender tidak valid harus ditolak',
+);
+
+// Hitung praktikan unik lintas kelas.
+pastikan(
+  hitungPraktikanUnik([
+    { pesertaIds: ['u1', 'u2'] },
+    { pesertaIds: ['u2', 'u3', ''] },
+  ]) === 3,
+  'praktikan yang sama di dua kelas hanya dihitung sekali',
+);
+
+// Geser & format tanggal patokan.
+const geserBulan = geserTanggalPatokan(new Date(2026, 0, 31), 'bulan', 1);
+pastikan(
+  geserBulan.getFullYear() === 2026 &&
+    geserBulan.getMonth() === 1 &&
+    geserBulan.getDate() === 28,
+  'geser bulan dari 31 Jan harus clamp ke 28 Feb',
+);
+pastikan(
+  formatLabelRentangPatokan(patokanRabu, 'hari') === 'Rab, 2 Des 2026',
+  'format label harian harus sesuai',
+);
+pastikan(
+  formatLabelRentangPatokan(patokanRabu, 'minggu') === '2 - 8 Des 2026',
+  'format label mingguan 7 hari (Rabu-Selasa) harus sesuai',
+);
+pastikan(
+  formatLabelRentangPatokan(patokanRabu, 'bulan') === 'Desember 2026',
+  'format label bulanan harus sesuai',
+);
 
 console.log(`OK ${jumlah} pemeriksaan validasi`);

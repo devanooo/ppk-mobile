@@ -486,3 +486,175 @@ export function parseCsvBulkAsprak(
     };
   });
 }
+
+// =========================================================
+// FILTER WAKTU & AGREGASI MONITORING ASLAB (TAHAP 7)
+// =========================================================
+
+export type RentangFilterWaktu = 'hari' | 'minggu' | 'bulan';
+
+export const OPSI_RENTANG_WAKTU: { id: RentangFilterWaktu; label: string }[] = [
+  { id: 'hari', label: 'Harian' },
+  { id: 'minggu', label: 'Mingguan' },
+  { id: 'bulan', label: 'Bulanan' },
+];
+
+const NAMA_HARI_SINGKAT = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+const NAMA_BULAN_SINGKAT = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+];
+const NAMA_BULAN_PENUH = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
+];
+
+/** Memeriksa apakah dua tanggal berada pada hari kalender yang sama. */
+export function adalahHariSama(a: Date, b: Date): boolean {
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  );
+}
+
+/** Menggeser tanggal patokan mundur (-1) atau maju (+1) sesuai rentang aktif. */
+export function geserTanggalPatokan(
+  patokan: Date,
+  rentang: RentangFilterWaktu,
+  arah: -1 | 1,
+): Date {
+  const tahun = patokan.getFullYear();
+  const bulan = patokan.getMonth();
+  const hari = patokan.getDate();
+
+  if (rentang === 'hari') {
+    return new Date(tahun, bulan, hari + arah);
+  }
+
+  if (rentang === 'minggu') {
+    return new Date(tahun, bulan, hari + arah * 7);
+  }
+
+  const bulanTarget = bulan + arah;
+  const hariMaks = new Date(tahun, bulanTarget + 1, 0).getDate();
+  return new Date(tahun, bulanTarget, Math.min(hari, hariMaks));
+}
+
+/** Memformat label rentang tanggal patokan untuk UI Dashboard & Monitoring. */
+export function formatLabelRentangPatokan(
+  patokan: Date,
+  rentang: RentangFilterWaktu,
+): string {
+  const tahun = patokan.getFullYear();
+  const bulan = patokan.getMonth();
+  const hari = patokan.getDate();
+
+  if (rentang === 'hari') {
+    const namaHari = NAMA_HARI_SINGKAT[patokan.getDay()];
+    return `${namaHari}, ${hari} ${NAMA_BULAN_SINGKAT[bulan]} ${tahun}`;
+  }
+
+  if (rentang === 'minggu') {
+    const awal = new Date(tahun, bulan, hari);
+    const akhir = new Date(tahun, bulan, hari + 6);
+    const samaBulan =
+      awal.getMonth() === akhir.getMonth() &&
+      awal.getFullYear() === akhir.getFullYear();
+    if (samaBulan) {
+      return `${awal.getDate()} - ${akhir.getDate()} ${NAMA_BULAN_SINGKAT[akhir.getMonth()]} ${akhir.getFullYear()}`;
+    }
+    return `${awal.getDate()} ${NAMA_BULAN_SINGKAT[awal.getMonth()]} - ${akhir.getDate()} ${NAMA_BULAN_SINGKAT[akhir.getMonth()]} ${akhir.getFullYear()}`;
+  }
+
+  return `${NAMA_BULAN_PENUH[bulan]} ${tahun}`;
+}
+
+function parseTanggalIsoLokal(tanggalIso: string): Date | null {
+  const cocok = /^(\d{4})-(\d{2})-(\d{2})$/.exec(tanggalIso.trim());
+  if (!cocok) return null;
+
+  const tahun = Number(cocok[1]);
+  const bulan = Number(cocok[2]);
+  const hari = Number(cocok[3]);
+  const tanggal = new Date(tahun, bulan - 1, hari);
+
+  if (
+    tanggal.getFullYear() !== tahun ||
+    tanggal.getMonth() !== bulan - 1 ||
+    tanggal.getDate() !== hari
+  ) {
+    return null;
+  }
+
+  return tanggal;
+}
+
+/** Memeriksa apakah tanggal `YYYY-MM-DD` berada dalam rentang hari, minggu (Senin-Minggu), atau bulan berjalan. */
+export function apakahDalamRentangWaktu(
+  tanggalIso: string,
+  rentang: RentangFilterWaktu,
+  patokanSekarang: Date = new Date(),
+): boolean {
+  const target = parseTanggalIsoLokal(tanggalIso);
+  if (!target) return false;
+
+  const tahunPatokan = patokanSekarang.getFullYear();
+  const bulanPatokan = patokanSekarang.getMonth();
+  const hariPatokan = patokanSekarang.getDate();
+
+  if (rentang === 'hari') {
+    return (
+      target.getFullYear() === tahunPatokan &&
+      target.getMonth() === bulanPatokan &&
+      target.getDate() === hariPatokan
+    );
+  }
+
+  if (rentang === 'minggu') {
+    const awalMinggu = new Date(tahunPatokan, bulanPatokan, hariPatokan);
+    const akhirMinggu = new Date(tahunPatokan, bulanPatokan, hariPatokan + 6);
+    return target >= awalMinggu && target <= akhirMinggu;
+  }
+
+  return (
+    target.getFullYear() === tahunPatokan &&
+    target.getMonth() === bulanPatokan
+  );
+}
+
+/** Menghitung jumlah UID praktikan unik lintas kelas yang dikelola Aslab. */
+export function hitungPraktikanUnik(
+  daftarKelas: { pesertaIds: string[] }[],
+): number {
+  const unik = new Set<string>();
+  for (const kelas of daftarKelas) {
+    for (const uid of kelas.pesertaIds) {
+      const bersih = uid.trim();
+      if (bersih) {
+        unik.add(bersih);
+      }
+    }
+  }
+  return unik.size;
+}
