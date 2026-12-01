@@ -34,7 +34,46 @@ let hasil = bacaResponsKlasifikasi(200, {
 pastikan(hasil.ok, 'selesai dengan hasilAnalisisAi harus ok');
 pastikan(hasil.hasilAnalisisAi.label === 'negatif', 'label sentimen diteruskan');
 pastikan(hasil.hasilAnalisisAi.skor === 0.8421, 'skor diteruskan');
-pastikan(hasil.kategori === 'negatif', 'kompatibilitas kategori terisi label');
+// Sentimen TIDAK boleh bocor ke kategori: dua nilai berbeda.
+pastikan(
+  hasil.kategori === undefined,
+  'label sentimen tidak dipakai sebagai kategori',
+);
+pastikan(hasil.kategoriAi === undefined, 'tanpa kategoriAi tetap ok');
+
+// Respons server lengkap: kategori alasan DAN sentimen.
+hasil = bacaResponsKlasifikasi(200, {
+  ok: true,
+  klasifikasiStatus: 'selesai',
+  kategoriAi: 'sakit',
+  hasilAnalisisAi: { label: 'negatif', skor: 0.7149, model: 'LinearSVC' },
+});
+pastikan(hasil.ok, 'kategori + sentimen harus ok');
+pastikan(hasil.kategoriAi === 'sakit', 'kategoriAi diteruskan apa adanya');
+pastikan(hasil.kategori === 'sakit', 'kategori memakai kategoriAi');
+pastikan(hasil.hasilAnalisisAi.label === 'negatif', 'sentimen tetap terpisah');
+
+// Kategori tidak dikenal ditolak, bukan diteruskan mentah.
+hasil = bacaResponsKlasifikasi(200, {
+  ok: true,
+  klasifikasiStatus: 'selesai',
+  kategoriAi: 'positif',
+  hasilAnalisisAi: { label: 'netral' },
+});
+pastikan(hasil.ok, 'kategori tak dikenal tidak menggagalkan');
+pastikan(hasil.kategoriAi === undefined, 'label sentimen bukan kategori sah');
+pastikan(hasil.kategori === undefined, 'kategori tidak diisi nilai tak sah');
+
+// Sentimen gagal tapi kategori tetap ada.
+hasil = bacaResponsKlasifikasi(200, {
+  ok: true,
+  klasifikasiStatus: 'gagal',
+  kategoriAi: 'lainnya',
+  hasilAnalisisAi: null,
+  pesan: 'Alasan tidak memiliki kosakata yang dikenali model',
+});
+pastikan(hasil.ok === false, 'sentimen gagal tetap ok:false');
+pastikan(hasil.kategoriAi === 'lainnya', 'kategori tetap terbaca saat sentimen gagal');
 
 // Kegagalan AI bukan kegagalan pengajuan: tetap mengembalikan pesan.
 hasil = bacaResponsKlasifikasi(200, {

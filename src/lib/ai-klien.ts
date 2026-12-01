@@ -25,6 +25,19 @@ export type HasilAnalisisSentimenKlien = {
   dianalisisPada?: string;
 };
 
+/**
+ * Kategori isi alasan, ditulis backend. Berbeda dari `kategori` pada dokumen
+ * izin (pilihan praktikan: izin/alpha/sakit) dan dari label sentimen.
+ */
+export const KATEGORI_ALASAN_KLIEN = [
+  'sakit',
+  'keadaan-keluarga',
+  'kegiatan-kampus',
+  'lainnya',
+] as const;
+
+export type KategoriAlasanKlien = (typeof KATEGORI_ALASAN_KLIEN)[number];
+
 export const PESAN_AI_KLIEN = {
   bukanLogin: 'Sesi login berakhir, masuk ulang',
   gagal: 'Analisis sentimen alasan tidak tersedia',
@@ -34,14 +47,22 @@ export type HasilKlasifikasiKlien =
   | {
       ok: true;
       hasilAnalisisAi: HasilAnalisisSentimenKlien;
-      /** Disediakan untuk kompatibilitas pemanggil lama; berisi label sentimen atau kategori. */
-      kategori: string;
+      /** Kategori isi alasan dari backend; `undefined` bila tak dikenali. */
+      kategoriAi?: KategoriAlasanKlien;
+      /** Alias `kategoriAi` untuk pemanggil lama. */
+      kategori?: KategoriAlasanKlien;
     }
-  | { ok: false; pesan: string };
+  | {
+      ok: false;
+      pesan: string;
+      /** Kategori tetap terisi walau sentimen gagal — keduanya independen. */
+      kategoriAi?: KategoriAlasanKlien;
+    };
 
 type BadanKlasifikasi = {
   ok?: boolean;
   klasifikasiStatus?: string;
+  kategoriAi?: string | null;
   hasilAnalisisAi?: {
     label?: string;
     skor?: number;
@@ -49,7 +70,6 @@ type BadanKlasifikasi = {
     model?: string;
     dianalisisPada?: string;
   } | null;
-  kategori?: string | null;
   pesan?: string;
 };
 
@@ -60,10 +80,10 @@ function labelSentimenDikenal(nilai: unknown): nilai is LabelSentimenKlien {
   );
 }
 
-function kategoriDikenal(nilai: unknown): nilai is KategoriIzinKlien {
+function kategoriAlasanDikenal(nilai: unknown): nilai is KategoriAlasanKlien {
   return (
     typeof nilai === 'string' &&
-    (KATEGORI_IZIN_KLIEN as readonly string[]).includes(nilai)
+    (KATEGORI_ALASAN_KLIEN as readonly string[]).includes(nilai)
   );
 }
 
@@ -86,13 +106,20 @@ export function bacaResponsKlasifikasi(
     return { ok: false, pesan: PESAN_AI_KLIEN.gagal };
   }
 
+  // Kategori dibaca terpisah dari sentimen: keduanya independen dan boleh
+  // salah satu gagal.
+  const kategoriAi = kategoriAlasanDikenal(badan.kategoriAi)
+    ? badan.kategoriAi
+    : undefined;
+  const kategori = kategoriAi ? { kategoriAi, kategori: kategoriAi } : {};
+
   if (badan.klasifikasiStatus !== 'selesai') {
     const pesan =
       typeof badan.pesan === 'string' && badan.pesan
         ? badan.pesan
         : PESAN_AI_KLIEN.gagal;
 
-    return { ok: false, pesan };
+    return { ok: false, pesan, ...kategori };
   }
 
   const ai = badan.hasilAnalisisAi;
@@ -108,20 +135,9 @@ export function bacaResponsKlasifikasi(
           ? { dianalisisPada: ai.dianalisisPada }
           : {}),
       },
-      kategori: ai.label,
+      ...kategori,
     };
   }
 
-  if (kategoriDikenal(badan.kategori)) {
-    return {
-      ok: true,
-      hasilAnalisisAi: {
-        label: 'netral',
-        ringkasan: `Kategori ${badan.kategori}`,
-      },
-      kategori: badan.kategori,
-    };
-  }
-
-  return { ok: false, pesan: PESAN_AI_KLIEN.gagal };
+  return { ok: false, pesan: PESAN_AI_KLIEN.gagal, ...kategori };
 }

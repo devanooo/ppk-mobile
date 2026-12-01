@@ -33,8 +33,16 @@ export const KATEGORI_IZIN = [
 export type KategoriIzin = (typeof KATEGORI_IZIN)[number];
 
 export type HasilKlasifikasi =
-  | { ok: true; kategori: string }
-  | { ok: false; pesan: string };
+  | {
+      ok: true;
+      /**
+       * Kategori isi alasan dari backend. Opsional karena server bisa hanya
+       * mengembalikan sentimen; sentimen dan kategori adalah dua hal berbeda.
+       */
+      kategori?: string;
+      kategoriAi?: string;
+    }
+  | { ok: false; pesan: string; kategoriAi?: string };
 
 type KonfigurasiAi = { baseUrl: string; apiKey: string; model: string };
 
