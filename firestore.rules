@@ -200,11 +200,17 @@ service cloud.firestore {
       }
 
       // Penugasan Aslab pada laboratorium.
-      // Penulisan melalui backend tepercaya.
+      // Aslab dapat mendaftarkan penugasan aktif untuk dirinya sendiri saat membuat lab baru.
       match /penugasanAslab/{penugasanId} {
         allow read: if masuk()
           && (aslab() || asprak());
-        allow write: if false;
+        allow create: if aslab()
+          && penugasanId == request.auth.uid
+          && request.resource.data.aslabId == request.auth.uid
+          && request.resource.data.mataKuliahId == profil(request.auth.uid).mataKuliahId
+          && request.resource.data.labId == labId
+          && request.resource.data.status == 'aktif';
+        allow update, delete: if false;
       }
     }
 
@@ -219,7 +225,11 @@ service cloud.firestore {
 
       match /labs/{labId} {
         allow read: if masuk();
-        allow write: if false;
+        allow create: if aslab()
+          && mataKuliahId == profil(request.auth.uid).mataKuliahId
+          && request.resource.data.labId == labId
+          && request.resource.data.mataKuliahId == mataKuliahId;
+        allow update, delete: if false;
       }
     }
 

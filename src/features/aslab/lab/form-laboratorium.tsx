@@ -1,6 +1,5 @@
-import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import {
   AppButton,
@@ -11,10 +10,11 @@ import {
   SectionHeader,
   TextField,
 } from '@/components/ui';
-import { useTheme } from '@/hooks/use-theme';
 import {
   BATAS_KETERLAMBATAN_BAWAAN,
   CAKUPAN_LOKASI_BAWAAN,
+  JAM_MAKSIMAL_BUKA_SESI_BAWAAN,
+  JAM_MINIMAL_BUKA_SESI_BAWAAN,
   OPSI_CAKUPAN_LOKASI,
   RADIUS_LAB_BAWAAN,
   validasiInputLaboratorium,
@@ -51,8 +51,6 @@ export function FormLaboratorium({
   onBerhasil,
   onBatal,
 }: FormLaboratoriumProps) {
-  const tema = useTheme();
-
   const [code, setCode] = useState(nilaiAwal?.code ?? '');
   const [name, setName] = useState(nilaiAwal?.name ?? '');
   const [building, setBuilding] = useState(nilaiAwal?.building ?? '');
@@ -75,14 +73,19 @@ export function FormLaboratorium({
   const [radiusMeters, setRadiusMeters] = useState(
     String(nilaiAwal?.radiusMeters ?? RADIUS_LAB_BAWAAN),
   );
-  const [roomCenterVerified, setRoomCenterVerified] = useState(
-    nilaiAwal?.roomCenterVerified ?? false,
-  );
   const [cakupanLokasi, setCakupanLokasi] = useState<CakupanLokasiLab>(
-    nilaiAwal?.cakupanLokasi ?? CAKUPAN_LOKASI_BAWAAN,
+    nilaiAwal?.cakupanLokasi === 'tanpa-batas'
+      ? 'tanpa-batas'
+      : CAKUPAN_LOKASI_BAWAAN,
   );
   const [batasKeterlambatan, setBatasKeterlambatan] = useState(
     String(nilaiAwal?.batasKeterlambatanMenit ?? BATAS_KETERLAMBATAN_BAWAAN),
+  );
+  const [jamMinimalBukaSesi, setJamMinimalBukaSesi] = useState(
+    nilaiAwal?.jamMinimalBukaSesi ?? JAM_MINIMAL_BUKA_SESI_BAWAAN,
+  );
+  const [jamMaksimalBukaSesi, setJamMaksimalBukaSesi] = useState(
+    nilaiAwal?.jamMaksimalBukaSesi ?? JAM_MAKSIMAL_BUKA_SESI_BAWAAN,
   );
 
   const [pesanGagal, setPesanGagal] = useState<string | null>(null);
@@ -96,7 +99,9 @@ export function FormLaboratorium({
     latitude.trim().length > 0 &&
     longitude.trim().length > 0 &&
     radiusMeters.trim().length > 0 &&
-    batasKeterlambatan.trim().length > 0;
+    batasKeterlambatan.trim().length > 0 &&
+    jamMinimalBukaSesi.trim().length > 0 &&
+    jamMaksimalBukaSesi.trim().length > 0;
 
   function susunInput(): { ok: true; data: InputLaboratorium } | { ok: false; pesan: string } {
     const nilaiFloor =
@@ -119,8 +124,10 @@ export function FormLaboratorium({
       radiusMeters: normalisasiBulat(radiusMeters),
       cakupanLokasi,
       batasKeterlambatanMenit: normalisasiBulat(batasKeterlambatan),
+      jamMinimalBukaSesi: jamMinimalBukaSesi.trim(),
+      jamMaksimalBukaSesi: jamMaksimalBukaSesi.trim(),
       plusCode: plusCode.trim() || '-',
-      roomCenterVerified,
+      roomCenterVerified: nilaiAwal?.roomCenterVerified ?? false,
     };
 
     const cek = validasiInputLaboratorium(kandidat);
@@ -198,7 +205,7 @@ export function FormLaboratorium({
 
         <TextField
           label="Nama lab"
-          placeholder="Laboratorium Pemrograman B"
+          placeholder="Laboratorium Informatika B"
           value={name}
           onChangeText={(nilai) => {
             setName(nilai);
@@ -209,7 +216,7 @@ export function FormLaboratorium({
 
         <TextField
           label="Gedung"
-          placeholder="Gedung E Dekanat FSM"
+          placeholder="Gedung E FSM UNDIP"
           value={building}
           onChangeText={(nilai) => {
             setBuilding(nilai);
@@ -284,32 +291,6 @@ export function FormLaboratorium({
           }}
           inputMode="numeric"
         />
-
-        <Pressable
-          accessibilityLabel="Titik pusat ruangan terverifikasi"
-          accessibilityRole="switch"
-          accessibilityState={{ checked: roomCenterVerified }}
-          onPress={() => setRoomCenterVerified((sebelumnya) => !sebelumnya)}
-          className="min-h-touch flex-row items-center justify-between gap-three rounded-md bg-surfaceMuted px-three py-two active:opacity-80"
-        >
-          <Text className="flex-1 text-body font-medium text-text">
-            Titik ruangan terverifikasi
-          </Text>
-
-          <SymbolView
-            name={{
-              ios: roomCenterVerified ? 'checkmark.circle.fill' : 'circle',
-              android: roomCenterVerified
-                ? 'check_circle'
-                : 'radio_button_unchecked',
-              web: roomCenterVerified
-                ? 'check_circle'
-                : 'radio_button_unchecked',
-            }}
-            size={24}
-            tintColor={roomCenterVerified ? tema.primary : tema.textSecondary}
-          />
-        </Pressable>
       </Card>
 
       <Card className="gap-three">
@@ -341,6 +322,33 @@ export function FormLaboratorium({
           }}
           inputMode="numeric"
         />
+
+        <View className="flex-row gap-two">
+          <View className="flex-1">
+            <TextField
+              label="Jam minimal buka sesi"
+              placeholder="07:00"
+              value={jamMinimalBukaSesi}
+              onChangeText={(nilai) => {
+                setJamMinimalBukaSesi(nilai);
+                setPesanGagal(null);
+              }}
+              autoCapitalize="none"
+            />
+          </View>
+          <View className="flex-1">
+            <TextField
+              label="Jam maksimal buka sesi"
+              placeholder="21:00"
+              value={jamMaksimalBukaSesi}
+              onChangeText={(nilai) => {
+                setJamMaksimalBukaSesi(nilai);
+                setPesanGagal(null);
+              }}
+              autoCapitalize="none"
+            />
+          </View>
+        </View>
       </Card>
 
       {pesanGagal ? (

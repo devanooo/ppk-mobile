@@ -2,14 +2,15 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { db } from '@/lib/firebase';
 import {
+  dengarkanKonfigurasiLabById,
   dengarkanLaboratorium,
-  dengarkanLaboratoriumById,
+  dengarkanRuangLabAslab,
   type Laboratorium,
 } from '@/lib/laboratorium';
 
 type StatusMuat = 'memuat' | 'siap' | 'gagal';
 
-export function useDaftarLaboratorium() {
+export function useDaftarLaboratorium(mataKuliahId?: string) {
   const [data, setData] = useState<Laboratorium[]>([]);
   const [status, setStatus] = useState<StatusMuat>('memuat');
   const [pesanGalat, setPesanGalat] = useState<string | undefined>();
@@ -22,20 +23,33 @@ export function useDaftarLaboratorium() {
   }, []);
 
   useEffect(() => {
-    const berhenti = dengarkanLaboratorium(
-      db,
-      (daftar) => {
-        setData(daftar);
-        setStatus('siap');
-      },
-      (pesan) => {
-        setPesanGalat(pesan);
-        setStatus('gagal');
-      },
-    );
+    const berhenti = mataKuliahId
+      ? dengarkanRuangLabAslab(
+          db,
+          mataKuliahId,
+          (daftar) => {
+            setData(daftar);
+            setStatus('siap');
+          },
+          (pesan) => {
+            setPesanGalat(pesan);
+            setStatus('gagal');
+          },
+        )
+      : dengarkanLaboratorium(
+          db,
+          (daftar) => {
+            setData(daftar);
+            setStatus('siap');
+          },
+          (pesan) => {
+            setPesanGalat(pesan);
+            setStatus('gagal');
+          },
+        );
 
     return () => berhenti();
-  }, [kunciMuat]);
+  }, [kunciMuat, mataKuliahId]);
 
   return { data, status, pesanGalat, cobaLagi };
 }
@@ -62,7 +76,7 @@ export function useDetailLaboratorium(labId: string) {
       return;
     }
 
-    const berhenti = dengarkanLaboratoriumById(
+    const berhenti = dengarkanKonfigurasiLabById(
       db,
       labId,
       (hasil) => {
