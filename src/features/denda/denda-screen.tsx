@@ -1,18 +1,16 @@
-// Layar daftar tagihan denda Praktikan (DVN-11).
+// Layar daftar tagihan denda Praktikan (DVN-11, DVN-30).
 //
 // Presentational: menerima props, tidak memanggil Firestore. Route file yang
 // memanggil hook, sesuai AGENTS.md bagian "Layar".
-//
-// AC DVN-11: "Daftar tagihan milik sendiri tampil; rincian nominal dan alasan
-// tampil; state kosong dan gagal tersedia".
 
 import { SymbolView } from 'expo-symbols';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 
 import {
   AppButton,
   Banner,
+  BottomSheet,
   EmptyState,
   Screen,
   Skeleton,
@@ -35,8 +33,11 @@ type DendaScreenProps = {
   pesanGalat?: string;
   /** Pesan gagal dari aksi bayar; bukan bagian dari state muat data. */
   pesanAksi?: string;
+  sedangBayarId?: string;
+  tagihanTerpilihId?: string;
   profil?: ReactNode;
   onBayar: (tagihanId: string) => void;
+  onBukaRiwayat: () => void;
   onCobaLagi: () => void;
 };
 
@@ -54,11 +55,15 @@ export function DendaScreen({
   status,
   pesanGalat,
   pesanAksi,
+  sedangBayarId,
+  tagihanTerpilihId,
   profil,
   onBayar,
+  onBukaRiwayat,
   onCobaLagi,
 }: DendaScreenProps) {
   const ruangBawah = useRuangBawahKonten();
+  const [konfirmasiTagihan, setKonfirmasiTagihan] = useState<Tagihan | null>(null);
 
   const total = tagihan
     .filter((item) => item.status !== 'dibayar')
@@ -74,14 +79,28 @@ export function DendaScreen({
 
         {pesanAksi ? <Banner jenis="gagal" pesan={pesanAksi} /> : null}
 
-        {status === 'siap' || status === 'kosong' ? (
-          <View className="rounded-two bg-surfaceMuted px-three py-two">
+        <View className="flex-row items-center justify-between gap-two rounded-two bg-surfaceMuted px-three py-two">
+          <View className="flex-1">
             <Text className="text-sm text-muted-foreground">Total belum dibayar</Text>
             <Text className="text-xl font-semibold text-foreground">
-              {formatRupiah(total)}
+              {status === 'siap' || status === 'kosong' ? formatRupiah(total) : '—'}
             </Text>
           </View>
-        ) : null}
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Buka riwayat pembayaran"
+            className="min-h-[44px] flex-row items-center rounded-two bg-card px-three py-two"
+            onPress={onBukaRiwayat}
+          >
+            <SymbolView
+              name={{ ios: 'clock.arrow.circlepath', android: 'history' }}
+              size={16}
+              tintColor="#172554"
+            />
+            <Text className="ml-one text-sm font-medium text-foreground">Riwayat</Text>
+          </Pressable>
+        </View>
       </View>
 
       {status === 'memuat' ? (
@@ -118,9 +137,17 @@ export function DendaScreen({
           ItemSeparatorComponent={() => <View className="h-two" />}
           renderItem={({ item }) => {
             const lunas = item.status === 'dibayar';
+            const sedangDiproses = sedangBayarId === item.id;
+            const disorot = tagihanTerpilihId === item.id;
 
             return (
-              <View className="mx-three rounded-two bg-card px-three py-two">
+              <View
+                className={
+                  disorot
+                    ? 'mx-three rounded-two border border-primary bg-card px-three py-two'
+                    : 'mx-three rounded-two bg-card px-three py-two'
+                }
+              >
                 <View className="flex-row items-start justify-between gap-two">
                   <View className="flex-1">
                     <Text className="text-base font-semibold text-foreground">
@@ -144,8 +171,13 @@ export function DendaScreen({
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={`Bayar denda ${formatRupiah(item.nominal)}`}
-                    className="mt-two min-h-[44px] flex-row items-center justify-center rounded-two bg-primary"
-                    onPress={() => onBayar(item.id)}
+                    disabled={Boolean(sedangBayarId)}
+                    className={
+                      sedangBayarId
+                        ? 'mt-two min-h-[44px] flex-row items-center justify-center rounded-two bg-primary opacity-60'
+                        : 'mt-two min-h-[44px] flex-row items-center justify-center rounded-two bg-primary'
+                    }
+                    onPress={() => setKonfirmasiTagihan(item)}
                   >
                     <SymbolView
                       name={{ ios: 'creditcard', android: 'credit_card' }}
@@ -153,7 +185,7 @@ export function DendaScreen({
                       tintColor="white"
                     />
                     <Text className="ml-two text-sm font-semibold text-primaryText">
-                      Bayar sekarang
+                      {sedangDiproses ? 'Memproses...' : 'Bayar sekarang'}
                     </Text>
                   </Pressable>
                 ) : null}
@@ -162,6 +194,32 @@ export function DendaScreen({
           }}
         />
       ) : null}
+
+      <BottomSheet
+        deskripsi="Kamu akan diarahkan ke halaman Midtrans Sandbox. Status tagihan diperbarui otomatis setelah pembayaran diverifikasi server."
+        judul="Lanjutkan pembayaran denda?"
+        labelBatal="Batal"
+        labelKonfirmasi="Bayar"
+        onClose={() => setKonfirmasiTagihan(null)}
+        onKonfirmasi={() => {
+          if (!konfirmasiTagihan) return;
+          const id = konfirmasiTagihan.id;
+          setKonfirmasiTagihan(null);
+          onBayar(id);
+        }}
+        visible={Boolean(konfirmasiTagihan)}
+      >
+        {konfirmasiTagihan ? (
+          <View className="gap-one">
+            <Text className="text-base font-semibold text-foreground">
+              {formatRupiah(konfirmasiTagihan.nominal)}
+            </Text>
+            <Text className="text-sm text-muted-foreground">
+              {alasanTagihan(konfirmasiTagihan)}
+            </Text>
+          </View>
+        ) : null}
+      </BottomSheet>
     </Screen>
   );
 }
