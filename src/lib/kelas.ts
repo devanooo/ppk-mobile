@@ -1318,15 +1318,16 @@ export async function cariAsprakByNomorInduk(
   return cariAkunByNomorInduk(db, nomorInduk, 'asprak');
 }
 
-/** Mengambil seluruh akun ber-role asprak untuk dropdown penugasan tunggal. */
-export async function ambilDaftarAkunAsprak(
+/** Mengambil seluruh akun berdasarkan peran untuk dropdown distribusi. */
+async function ambilDaftarAkunByPeran(
   db: Firestore,
+  peran: 'praktikan' | 'asprak',
 ): Promise<HasilMuat<ProfilAnggotaKelas[]>> {
   try {
     const snap = await getDocs(
       query(
         collection(db, 'users').withConverter(userConverter),
-        where('peran', '==', 'asprak'),
+        where('peran', '==', peran),
       ),
     );
 
@@ -1345,6 +1346,20 @@ export async function ambilDaftarAkunAsprak(
   } catch (galat) {
     return { ok: false, pesan: pesanGalatKelas(galat) };
   }
+}
+
+/** Mengambil seluruh akun ber-role asprak untuk dropdown penugasan tunggal. */
+export async function ambilDaftarAkunAsprak(
+  db: Firestore,
+): Promise<HasilMuat<ProfilAnggotaKelas[]>> {
+  return ambilDaftarAkunByPeran(db, 'asprak');
+}
+
+/** Mengambil seluruh akun ber-role praktikan untuk dropdown distribusi tunggal. */
+export async function ambilDaftarAkunPraktikan(
+  db: Firestore,
+): Promise<HasilMuat<ProfilAnggotaKelas[]>> {
+  return ambilDaftarAkunByPeran(db, 'praktikan');
 }
 
 /** Mendengarkan penugasan Asprak aktif secara real-time untuk daftar kelas Aslab. */

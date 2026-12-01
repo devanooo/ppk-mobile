@@ -11,6 +11,7 @@ const {
   getDoc,
   setDoc,
   updateDoc,
+  deleteDoc,
   writeBatch,
   serverTimestamp,
   GeoPoint,
@@ -367,4 +368,24 @@ test("Praktikan tidak dapat membuat presensi izin sendiri", async () => {
       statusKehadiran: "excused-absence",
     })
   );
+});
+
+// --------------------------------------------------
+// HAPUS KELAS OLEH ASLAB
+// --------------------------------------------------
+
+test("Aslab pengelola kelas dapat menghapus kelas miliknya", async () => {
+  await seedDasar();
+
+  const db = testEnv.authenticatedContext("a1").firestore();
+
+  await assertSucceeds(deleteDoc(doc(db, "kelas/k1")));
+});
+
+test("Asprak tidak dapat menghapus kelas", async () => {
+  await seedDasar();
+
+  const db = testEnv.authenticatedContext("ap1").firestore();
+
+  await assertFails(deleteDoc(doc(db, "kelas/k1")));
 });

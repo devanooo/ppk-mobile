@@ -27,6 +27,7 @@ export default function DistribusiAslabRoute() {
     daftarKelas.find((k) => k.id === kelasAsalPindahId) ?? daftarKelas[0];
 
   const {
+    daftarMasterPraktikan,
     daftarPeserta,
     status: statusPeserta,
     pesanGalat: pesanGalatPeserta,
@@ -65,6 +66,7 @@ export default function DistribusiAslabRoute() {
       daftarKelas={daftarKelas}
       daftarLab={daftarLab}
       daftarMasterAsprak={daftarMasterAsprak}
+      daftarMasterPraktikan={daftarMasterPraktikan}
       daftarPeserta={daftarPeserta}
       daftarPesertaPindah={daftarPesertaPindah}
       kelasAsalPindahId={kelasAsalPindah?.id ?? ''}

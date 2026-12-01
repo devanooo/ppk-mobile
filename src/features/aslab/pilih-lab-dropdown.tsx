@@ -57,7 +57,7 @@ export function PilihLabDropdown({
         accessibilityState={{ expanded: terbuka, disabled: daftarLab.length === 0 }}
         disabled={daftarLab.length === 0}
         onPress={() => setTerbuka(true)}
-        className={`min-h-touch flex-row items-center justify-between gap-two rounded-md border border-border bg-surface px-three ${
+        className={`min-h-touch flex-row items-center justify-between gap-two rounded-md border border-border bg-backgroundElement px-three ${
           daftarLab.length === 0 ? 'opacity-50' : 'active:bg-backgroundSelected'
         }`}
       >

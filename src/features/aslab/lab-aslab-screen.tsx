@@ -288,17 +288,19 @@ export function LabAslabScreen({
                   Tambah Kelas Praktikum
                 </Text>
 
-                <View className="gap-one rounded-md border border-border bg-surface p-twoHalf">
+                <View className="gap-one">
                   <Text className="text-caption text-textSecondary">
                     Mata Kuliah Tanggung Jawab
                   </Text>
-                  <Text className="text-body font-semibold text-text">
-                    {mataKuliah
-                      ? mataKuliah.kode
-                        ? `${mataKuliah.kode} · ${mataKuliah.nama}`
-                        : mataKuliah.nama
-                      : 'Memuat mata kuliah...'}
-                  </Text>
+                  <View className="min-h-touch justify-center rounded-md border border-border bg-backgroundElement px-three py-two">
+                    <Text className="text-body font-semibold text-text">
+                      {mataKuliah
+                        ? mataKuliah.kode
+                          ? `${mataKuliah.kode} · ${mataKuliah.nama}`
+                          : mataKuliah.nama
+                        : 'Memuat mata kuliah...'}
+                    </Text>
+                  </View>
                 </View>
 
                 <TextField
@@ -310,7 +312,7 @@ export function LabAslabScreen({
                 />
 
                 {pratinjauNama ? (
-                  <View className="rounded-md bg-surface p-two">
+                  <View className="rounded-md border border-border bg-backgroundElement p-two">
                     <Text className="text-caption text-textSecondary">
                       Pratinjau nama kelas:
                     </Text>
