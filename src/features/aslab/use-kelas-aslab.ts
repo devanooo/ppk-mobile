@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { db } from '@/lib/firebase';
 import {
   buatKelasAslab,
+  buatKelasMassalAslab,
   dengarkanKelasAslab,
   dengarkanMataKuliahById,
   hapusKelasAslab,
@@ -11,6 +12,8 @@ import {
   type KelasAslab,
   type MataKuliahInfo,
 } from '@/lib/kelas';
+import type { Laboratorium } from '@/lib/laboratorium';
+import type { BarisReviewBulk, PayloadBulkKelas } from '@/lib/validasi';
 
 type StatusMuat = 'memuat' | 'siap' | 'gagal';
 
@@ -172,6 +175,30 @@ export function useKelasAslab(aslabId?: string, mataKuliahId?: string) {
     [aslabId, mataKuliahId],
   );
 
+  const simpanBulkKelas = useCallback(
+    async (
+      barisDiterima: BarisReviewBulk<PayloadBulkKelas>[],
+      daftarLab: Laboratorium[],
+    ): Promise<HasilAksi> => {
+      if (!aslabId || !mataKuliahId || !mataKuliah) {
+        return {
+          ok: false,
+          pesan: 'Data mata kuliah Aslab belum tersedia.',
+        };
+      }
+
+      return buatKelasMassalAslab({
+        db,
+        aslabId,
+        mataKuliahId,
+        namaMataKuliah: mataKuliah.nama,
+        barisDiterima,
+        daftarLab,
+      });
+    },
+    [aslabId, mataKuliah, mataKuliahId],
+  );
+
   if (!aslabId || !mataKuliahId) {
     return {
       daftarKelas: [] as KelasAslab[],
@@ -182,6 +209,7 @@ export function useKelasAslab(aslabId?: string, mataKuliahId?: string) {
       buatKelasTunggal,
       editKelas,
       hapusKelas,
+      simpanBulkKelas,
     };
   }
 
@@ -201,5 +229,6 @@ export function useKelasAslab(aslabId?: string, mataKuliahId?: string) {
     buatKelasTunggal,
     editKelas,
     hapusKelas,
+    simpanBulkKelas,
   };
 }
