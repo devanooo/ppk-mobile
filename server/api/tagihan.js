@@ -16,6 +16,7 @@ const {
   hitungDenda,
   kunciIdempotensiTagihan,
 } = require('../lib/denda');
+const { apakahAsprakSesi } = require('../lib/penugasan');
 const { susunTagihan } = require('../lib/tagihan');
 
 const ZONA_WAKTU = '+07:00';
@@ -69,9 +70,16 @@ async function tangani(req, res) {
 
   const sesi = sesiDokumen.data();
 
-  if (pemanggil.uid !== praktikanId && pemanggil.uid !== sesi.asistenId) {
+  const bolehAsprak = await apakahAsprakSesi({
+    db: toko,
+    kelasId: sesi.kelasId,
+    sesi,
+    uid: pemanggil.uid,
+  });
+
+  if (pemanggil.uid !== praktikanId && !bolehAsprak) {
     res.status(403).json({
-      pesan: 'Hanya praktikan terkait atau Asprak pemilik sesi.',
+      pesan: 'Hanya praktikan terkait atau Asprak pengampu kelas.',
     });
     return;
   }
