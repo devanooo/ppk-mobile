@@ -7,7 +7,9 @@ import { useSession } from '@/store/session-store';
 export default function LabAslabRoute() {
   const { user } = useSession();
   const router = useRouter();
-  const { data, status, pesanGalat, cobaLagi } = useDaftarLaboratorium();
+  const { data, status, pesanGalat, cobaLagi } = useDaftarLaboratorium(
+    user?.mataKuliahId,
+  );
 
   if (!user || user.peran !== 'aslab') {
     return null;

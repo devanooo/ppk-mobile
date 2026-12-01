@@ -5,16 +5,18 @@ import {
   getDoc,
   onSnapshot,
   serverTimestamp,
-  setDoc,
   updateDoc,
+  writeBatch,
   type DocumentData,
   type Firestore,
   type Unsubscribe,
 } from 'firebase/firestore';
 
 import { KONFIGURASI_DENDA_BAWAAN } from '@/lib/denda';
+import { mataKuliahLabConverter } from '@/lib/konversi';
 import {
   validasiBilanganBulatRentang,
+  validasiJamSesi,
   validasiKoordinat,
   type HasilValidasi,
 } from '@/lib/validasi';
@@ -29,6 +31,9 @@ export const BATAS_TERLAMBAT_MIN = 0;
 export const BATAS_TERLAMBAT_MAX = 120;
 export const BATAS_KETERLAMBATAN_BAWAAN =
   KONFIGURASI_DENDA_BAWAAN.gracePeriodMenit;
+
+export const JAM_MINIMAL_BUKA_SESI_BAWAAN = '07:00';
+export const JAM_MAKSIMAL_BUKA_SESI_BAWAAN = '21:00';
 
 export type CakupanLokasiLab =
   | 'radius-lab'
@@ -48,7 +53,6 @@ export const OPSI_CAKUPAN_LOKASI: {
   label: string;
 }[] = [
   { nilai: 'radius-lab', label: LABEL_CAKUPAN_LOKASI['radius-lab'] },
-  { nilai: 'area-gedung', label: LABEL_CAKUPAN_LOKASI['area-gedung'] },
   { nilai: 'tanpa-batas', label: LABEL_CAKUPAN_LOKASI['tanpa-batas'] },
 ];
 
@@ -63,6 +67,8 @@ export type Laboratorium = {
   radiusMeters: number;
   cakupanLokasi: CakupanLokasiLab;
   batasKeterlambatanMenit: number;
+  jamMinimalBukaSesi: string;
+  jamMaksimalBukaSesi: string;
   plusCode: string;
   pointType: string;
   roomCenterVerified: boolean;
@@ -79,6 +85,8 @@ export type InputLaboratorium = {
   radiusMeters: number;
   cakupanLokasi: CakupanLokasiLab;
   batasKeterlambatanMenit: number;
+  jamMinimalBukaSesi?: string;
+  jamMaksimalBukaSesi?: string;
   plusCode?: string;
   roomCenterVerified: boolean;
 };
@@ -168,6 +176,18 @@ export function uraiDokumenLaboratorium(
       ? data.batasKeterlambatanMenit
       : BATAS_KETERLAMBATAN_BAWAAN;
 
+  const jamMinimalBukaSesi =
+    typeof data.jamMinimalBukaSesi === 'string' &&
+    data.jamMinimalBukaSesi.trim().length > 0
+      ? data.jamMinimalBukaSesi.trim()
+      : JAM_MINIMAL_BUKA_SESI_BAWAAN;
+
+  const jamMaksimalBukaSesi =
+    typeof data.jamMaksimalBukaSesi === 'string' &&
+    data.jamMaksimalBukaSesi.trim().length > 0
+      ? data.jamMaksimalBukaSesi.trim()
+      : JAM_MAKSIMAL_BUKA_SESI_BAWAAN;
+
   return {
     id,
     code: data.code,
@@ -179,6 +199,8 @@ export function uraiDokumenLaboratorium(
     radiusMeters: data.radiusMeters,
     cakupanLokasi,
     batasKeterlambatanMenit,
+    jamMinimalBukaSesi,
+    jamMaksimalBukaSesi,
     plusCode: typeof data.plusCode === 'string' ? data.plusCode : '-',
     pointType: typeof data.pointType === 'string' ? data.pointType : 'lab',
     roomCenterVerified:
@@ -190,8 +212,8 @@ export function uraiDokumenLaboratorium(
 }
 
 /**
- * Menghasilkan konfigurasi lokasi presensi dan grace period keterlambatan
- * agar dapat dibaca konsisten oleh modul presensi dan denda.
+ * Menghasilkan konfigurasi lokasi presensi, grace period keterlambatan,
+ * dan rentang jam buka sesi agar dapat dibaca konsisten oleh modul presensi, sesi, dan denda.
  */
 export function konfigurasiPresensiDariLab(lab: Laboratorium) {
   return {
@@ -203,6 +225,8 @@ export function konfigurasiPresensiDariLab(lab: Laboratorium) {
     cakupanLokasi: lab.cakupanLokasi,
     wajibValidasiRadius: lab.cakupanLokasi === 'radius-lab',
     gracePeriodMenit: lab.batasKeterlambatanMenit,
+    jamMinimalBukaSesi: lab.jamMinimalBukaSesi,
+    jamMaksimalBukaSesi: lab.jamMaksimalBukaSesi,
   };
 }
 
@@ -263,6 +287,15 @@ export function validasiInputLaboratorium(
   );
   if (!cekBatasTerlambat.ok) {
     return cekBatasTerlambat;
+  }
+
+  const jamMinimal =
+    input.jamMinimalBukaSesi?.trim() || JAM_MINIMAL_BUKA_SESI_BAWAAN;
+  const jamMaksimal =
+    input.jamMaksimalBukaSesi?.trim() || JAM_MAKSIMAL_BUKA_SESI_BAWAAN;
+  const cekJamSesi = validasiJamSesi(jamMinimal, jamMaksimal);
+  if (!cekJamSesi.ok) {
+    return cekJamSesi;
   }
 
   return { ok: true };
@@ -336,9 +369,111 @@ export function dengarkanLaboratoriumById(
   );
 }
 
+/**
+ * Listener real-time konfigurasi lab per ID untuk modul operasional sesi/presensi (DHR-18, DHR-19).
+ */
+export function dengarkanKonfigurasiLabById(
+  db: Firestore,
+  labId: string,
+  onData: (lab: Laboratorium | null) => void,
+  onError: (pesan: string) => void,
+): Unsubscribe {
+  return dengarkanLaboratoriumById(db, labId, onData, onError);
+}
+
+/**
+ * Mendengarkan daftar ruang lab fisik yang berelasi dengan mata kuliah milik Aslab.
+ */
+export function dengarkanRuangLabAslab(
+  db: Firestore,
+  mataKuliahId: string,
+  onData: (daftar: Laboratorium[]) => void,
+  onError: (pesan: string) => void,
+): Unsubscribe {
+  if (!mataKuliahId) {
+    onData([]);
+    return () => undefined;
+  }
+
+  const relasiRef = collection(
+    db,
+    'mataKuliah',
+    mataKuliahId,
+    KOLEKSI_LABS,
+  ).withConverter(mataKuliahLabConverter);
+
+  let listenerLab: Unsubscribe[] = [];
+
+  function bersihkanListenerLab() {
+    for (const berhenti of listenerLab) {
+      berhenti();
+    }
+    listenerLab = [];
+  }
+
+  const berhentiRelasi = onSnapshot(
+    relasiRef,
+    (snapshot) => {
+      bersihkanListenerLab();
+
+      const labIds = snapshot.docs
+        .map((dokumen) => dokumen.data().labId || dokumen.id)
+        .filter((id) => Boolean(id));
+
+      if (labIds.length === 0) {
+        onData([]);
+        return;
+      }
+
+      const petaLab = new Map<string, Laboratorium>();
+
+      function kirimDaftar() {
+        const daftar = Array.from(petaLab.values()).sort((a, b) =>
+          a.name.localeCompare(b.name, 'id'),
+        );
+        onData(daftar);
+      }
+
+      listenerLab = labIds.map((labId) =>
+        onSnapshot(
+          doc(db, KOLEKSI_LABS, labId),
+          (labSnap) => {
+            if (!labSnap.exists()) {
+              petaLab.delete(labId);
+            } else {
+              const terurai = uraiDokumenLaboratorium(
+                labSnap.id,
+                labSnap.data(),
+              );
+              if (terurai) {
+                petaLab.set(labId, terurai);
+              } else {
+                petaLab.delete(labId);
+              }
+            }
+            kirimDaftar();
+          },
+          (error) => {
+            onError(pesanGalatLab(error));
+          },
+        ),
+      );
+    },
+    (error) => {
+      onError(pesanGalatLab(error));
+    },
+  );
+
+  return () => {
+    bersihkanListenerLab();
+    berhentiRelasi();
+  };
+}
+
 export async function buatLaboratorium(
   db: Firestore,
   input: InputLaboratorium,
+  konteks?: { aslabId: string; mataKuliahId?: string },
 ): Promise<HasilAksiLab> {
   const hasilValidasi = validasiInputLaboratorium(input);
   if (!hasilValidasi.ok) {
@@ -359,16 +494,24 @@ export async function buatLaboratorium(
     }
 
     const plusCode = input.plusCode?.trim() || '-';
+    const namaLab = input.name.trim();
+    const jamMinimalBukaSesi =
+      input.jamMinimalBukaSesi?.trim() || JAM_MINIMAL_BUKA_SESI_BAWAAN;
+    const jamMaksimalBukaSesi =
+      input.jamMaksimalBukaSesi?.trim() || JAM_MAKSIMAL_BUKA_SESI_BAWAAN;
 
-    await setDoc(referensi, {
+    const batch = writeBatch(db);
+    batch.set(referensi, {
       code: kode,
-      name: input.name.trim(),
+      name: namaLab,
       building: input.building.trim(),
       floor: input.floor,
       location: new GeoPoint(input.latitude, input.longitude),
       radiusMeters: input.radiusMeters,
       cakupanLokasi: input.cakupanLokasi,
       batasKeterlambatanMenit: input.batasKeterlambatanMenit,
+      jamMinimalBukaSesi,
+      jamMaksimalBukaSesi,
       plusCode,
       pointType: 'lab',
       roomCenterVerified: input.roomCenterVerified,
@@ -376,6 +519,30 @@ export async function buatLaboratorium(
       dibuatPada: serverTimestamp(),
       diperbaruiPada: serverTimestamp(),
     });
+
+    if (konteks?.aslabId && konteks.mataKuliahId) {
+      batch.set(
+        doc(db, KOLEKSI_LABS, labId, 'penugasanAslab', konteks.aslabId),
+        {
+          uid: konteks.aslabId,
+          aslabId: konteks.aslabId,
+          mataKuliahId: konteks.mataKuliahId,
+          labId,
+          status: 'aktif',
+          dibuatPada: serverTimestamp(),
+        },
+      );
+      batch.set(
+        doc(db, 'mataKuliah', konteks.mataKuliahId, KOLEKSI_LABS, labId),
+        {
+          labId,
+          namaLab,
+          mataKuliahId: konteks.mataKuliahId,
+        },
+      );
+    }
+
+    await batch.commit();
 
     return {
       ok: true,
@@ -402,6 +569,10 @@ export async function perbaruiLaboratorium(
 
   const referensi = doc(db, KOLEKSI_LABS, labId);
   const plusCode = input.plusCode?.trim() || '-';
+  const jamMinimalBukaSesi =
+    input.jamMinimalBukaSesi?.trim() || JAM_MINIMAL_BUKA_SESI_BAWAAN;
+  const jamMaksimalBukaSesi =
+    input.jamMaksimalBukaSesi?.trim() || JAM_MAKSIMAL_BUKA_SESI_BAWAAN;
 
   try {
     await updateDoc(referensi, {
@@ -412,6 +583,8 @@ export async function perbaruiLaboratorium(
       radiusMeters: input.radiusMeters,
       cakupanLokasi: input.cakupanLokasi,
       batasKeterlambatanMenit: input.batasKeterlambatanMenit,
+      jamMinimalBukaSesi,
+      jamMaksimalBukaSesi,
       plusCode,
       roomCenterVerified: input.roomCenterVerified,
       diperbaruiPada: serverTimestamp(),

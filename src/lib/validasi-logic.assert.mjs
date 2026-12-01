@@ -7,6 +7,7 @@
 import {
   PANJANG_NIM,
   PESAN_VALIDASI,
+  validasiJamSesi,
   validasiNim,
 } from './validasi.ts';
 
@@ -29,5 +30,12 @@ pastikan(
   validasiNim('2406').pesan === PESAN_VALIDASI.nimPraktikan,
   'pesan validasi harus sesuai',
 );
+
+// Jam buka sesi harus format HH:mm dan minimal < maksimal.
+pastikan(validasiJamSesi('07:00', '21:00').ok, 'jam sesi valid harus diterima');
+pastikan(!validasiJamSesi('7:00', '21:00').ok, 'jam tanpa 2 digit harus ditolak');
+pastikan(!validasiJamSesi('25:00', '21:00').ok, 'jam > 23 harus ditolak');
+pastikan(!validasiJamSesi('21:00', '07:00').ok, 'jam minimal >= maksimal harus ditolak');
+pastikan(!validasiJamSesi('12:00', '12:00').ok, 'jam minimal == maksimal harus ditolak');
 
 console.log(`OK ${jumlah} pemeriksaan validasi`);

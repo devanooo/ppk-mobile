@@ -52,3 +52,36 @@ export function validasiBilanganBulatRentang(
 
   return { ok: true };
 }
+
+const POLA_JAM_HH_MM = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+export function validasiJamSesi(
+  jamMinimal: string,
+  jamMaksimal: string,
+): HasilValidasi {
+  const min = jamMinimal.trim();
+  const max = jamMaksimal.trim();
+
+  if (!POLA_JAM_HH_MM.test(min)) {
+    return {
+      ok: false,
+      pesan: 'Jam minimal buka sesi harus berformat HH:mm (contoh: 07:00).',
+    };
+  }
+
+  if (!POLA_JAM_HH_MM.test(max)) {
+    return {
+      ok: false,
+      pesan: 'Jam maksimal buka sesi harus berformat HH:mm (contoh: 21:00).',
+    };
+  }
+
+  if (min >= max) {
+    return {
+      ok: false,
+      pesan: 'Jam minimal buka sesi harus lebih awal dari jam maksimal.',
+    };
+  }
+
+  return { ok: true };
+}

@@ -12,13 +12,11 @@ import {
   StatusBadge,
 } from '@/components/ui';
 import { useTheme } from '@/hooks/use-theme';
-import {
-  LABEL_CAKUPAN_LOKASI,
-  type Laboratorium,
-} from '@/lib/laboratorium';
+import { type Laboratorium } from '@/lib/laboratorium';
 
 import { KerangkaTabAslab } from './kerangka-tab-aslab';
 
+type ModeHalamanLab = 'ruang' | 'kelas';
 type FilterStatusLab = 'semua' | 'aktif' | 'nonaktif';
 
 const OPSI_STATUS_LAB: { nilai: FilterStatusLab; label: string }[] = [
@@ -45,6 +43,7 @@ export function LabAslabScreen({
   onBukaDetail,
 }: LabAslabScreenProps) {
   const tema = useTheme();
+  const [tabAktif, setTabAktif] = useState<ModeHalamanLab>('ruang');
   const [kataKunci, setKataKunci] = useState('');
   const [filterStatus, setFilterStatus] = useState<FilterStatusLab>('semua');
 
@@ -66,13 +65,66 @@ export function LabAslabScreen({
   }, [daftarLab, filterStatus, kataKunci]);
 
   return (
-    <KerangkaTabAslab judul="Laboratorium">
+    <KerangkaTabAslab judul="Laboratorium & Kelas">
       <View className="gap-three">
-        <AppButton
-          fullWidth
-          label="Tambah Laboratorium"
-          onPress={onTambahLab}
-        />
+        <View className="flex-row gap-two rounded-lg border border-border bg-surfaceMuted p-one">
+          {(
+            [
+              { id: 'ruang', label: 'Ruang Fisik' },
+              { id: 'kelas', label: 'Lab per Matkul' },
+            ] as const
+          ).map((tab) => {
+            const aktif = tabAktif === tab.id;
+            return (
+              <Pressable
+                key={tab.id}
+                accessibilityLabel={tab.label}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: aktif }}
+                onPress={() => setTabAktif(tab.id)}
+                className={`min-h-touch flex-1 items-center justify-center rounded-md px-two ${
+                  aktif
+                    ? 'bg-primary'
+                    : 'bg-transparent active:bg-backgroundSelected'
+                }`}
+              >
+                <Text
+                  className={`text-small font-semibold ${
+                    aktif ? 'text-primaryText' : 'text-textSecondary'
+                  }`}
+                >
+                  {tab.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {tabAktif === 'kelas' ? (
+          <Card tone="muted">
+            <EmptyState
+              judul="Lab per Matkul belum aktif"
+              deskripsi="Pengelolaan kelas praktikum per mata kuliah (daftar, tambah tunggal, dan bulk CSV) akan disambungkan pada Tahap 2."
+              ikon={
+                <SymbolView
+                  name={{
+                    ios: 'books.vertical',
+                    android: 'menu_book',
+                    web: 'menu_book',
+                  }}
+                  size={32}
+                  tintColor={tema.primary}
+                />
+              }
+            />
+          </Card>
+        ) : (
+          <>
+            <AppButton
+              fullWidth
+              label="Tambah Laboratorium"
+              onPress={onTambahLab}
+            />
 
         <View className="gap-two">
           <SearchBar
@@ -160,15 +212,13 @@ export function LabAslabScreen({
                 className="active:opacity-80"
               >
                 <Card className="gap-two">
-                  <View className="flex-row items-start justify-between gap-two">
-                    <View className="flex-1">
-                      <Text className="text-subtitle font-semibold text-text">
-                        {lab.name}
-                      </Text>
-                      <Text className="mt-half text-caption font-medium text-textSecondary">
-                        {lab.code}
-                      </Text>
-                    </View>
+                  <View className="flex-row items-center justify-between gap-two">
+                    <Text
+                      className="flex-1 text-subtitle font-semibold text-text"
+                      numberOfLines={1}
+                    >
+                      {lab.name}
+                    </Text>
 
                     <StatusBadge
                       label={lab.isActive ? 'Aktif' : 'Nonaktif'}
@@ -176,61 +226,31 @@ export function LabAslabScreen({
                     />
                   </View>
 
-                  <View className="gap-one pt-one">
-                    <View className="flex-row items-center gap-two">
-                      <SymbolView
-                        name={{
-                          ios: 'building.2',
-                          android: 'domain',
-                          web: 'domain',
-                        }}
-                        size={16}
-                        tintColor={tema.textSecondary}
-                      />
-                      <Text
-                        className="flex-1 text-small text-textSecondary"
-                        numberOfLines={1}
-                      >
-                        {lab.floor !== null
-                          ? `${lab.building} · Lt. ${lab.floor}`
-                          : lab.building}
-                      </Text>
-                    </View>
-
-                    <View className="flex-row items-center gap-two">
-                      <SymbolView
-                        name={{
-                          ios: 'scope',
-                          android: 'my_location',
-                          web: 'my_location',
-                        }}
-                        size={16}
-                        tintColor={tema.textSecondary}
-                      />
-                      <Text className="flex-1 text-small text-textSecondary">
-                        {lab.radiusMeters} m · {LABEL_CAKUPAN_LOKASI[lab.cakupanLokasi]}
-                      </Text>
-                    </View>
-
-                    <View className="flex-row items-center gap-two">
-                      <SymbolView
-                        name={{
-                          ios: 'clock',
-                          android: 'schedule',
-                          web: 'schedule',
-                        }}
-                        size={16}
-                        tintColor={tema.textSecondary}
-                      />
-                      <Text className="flex-1 text-small text-textSecondary">
-                        Batas telat {lab.batasKeterlambatanMenit} menit
-                      </Text>
-                    </View>
+                  <View className="flex-row items-center gap-two pt-half">
+                    <SymbolView
+                      name={{
+                        ios: 'building.2',
+                        android: 'domain',
+                        web: 'domain',
+                      }}
+                      size={16}
+                      tintColor={tema.textSecondary}
+                    />
+                    <Text
+                      className="flex-1 text-small text-textSecondary"
+                      numberOfLines={1}
+                    >
+                      {lab.floor !== null
+                        ? `${lab.building} · Lt. ${lab.floor}`
+                        : lab.building}
+                    </Text>
                   </View>
                 </Card>
               </Pressable>
             ))}
           </View>
+        )}
+          </>
         )}
       </View>
     </KerangkaTabAslab>
