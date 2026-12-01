@@ -1,5 +1,5 @@
 import { Stack } from 'expo-router';
 
-export default function AnggotaAslabLayout() {
+export default function KeuanganAslabLayout() {
   return <Stack screenOptions={{ headerShown: false }} />;
 }

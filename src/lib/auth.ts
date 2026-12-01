@@ -102,6 +102,7 @@ function konversiUser(
     nama: data.nama,
     nomorInduk: data.nomorInduk,
     peran: data.peran,
+    ...(data.mataKuliahId ? { mataKuliahId: data.mataKuliahId } : {}),
   };
 }
 

@@ -15,7 +15,12 @@ export default function TambahLaboratoriumRoute() {
 
   return (
     <TambahLaboratoriumScreen
-      onSimpan={(input) => buatLaboratorium(db, input)}
+      onSimpan={(input) =>
+        buatLaboratorium(db, input, {
+          aslabId: user.id,
+          mataKuliahId: user.mataKuliahId,
+        })
+      }
       onBerhasil={(pesan, id) => {
         if (id) {
           router.replace({

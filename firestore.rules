@@ -84,8 +84,6 @@ service cloud.firestore {
 
     // -----------------------------------------------------------------------
     // Laboratorium (labs)
-    // Dibaca oleh seluruh pengguna terautentikasi; pembuatan, konfigurasi
-    // lokasi/radius/keterlambatan, serta perubahan status aktif dikelola Aslab.
     // -----------------------------------------------------------------------
 
     match /labs/{labId} {
@@ -102,14 +100,38 @@ service cloud.firestore {
           && data.radiusMeters is number
           && data.radiusMeters >= 10
           && data.radiusMeters <= 1000
-          && data.cakupanLokasi in ['radius-lab', 'area-gedung', 'tanpa-batas']
+          && data.cakupanLokasi in [
+            'radius-lab',
+            'area-gedung',
+            'tanpa-batas'
+          ]
           && data.batasKeterlambatanMenit is number
           && data.batasKeterlambatanMenit >= 0
           && data.batasKeterlambatanMenit <= 120
           && data.plusCode is string
           && (!('pointType' in data) || data.pointType is string)
           && data.roomCenterVerified is bool
-          && (!('isActive' in data) || data.isActive is bool);
+          && (!('isActive' in data) || data.isActive is bool)
+          && (
+            !('jamMinimalBukaSesi' in data)
+            || data.jamMinimalBukaSesi is string
+          )
+          && (
+            !('jamMaksimalBukaSesi' in data)
+            || data.jamMaksimalBukaSesi is string
+          );
+      }
+
+      function aslabDitugaskan() {
+        return aslab()
+          && exists(
+            /databases/$(database)/documents/labs/$(labId)
+              /penugasanAslab/$(request.auth.uid)
+          )
+          && get(
+            /databases/$(database)/documents/labs/$(labId)
+              /penugasanAslab/$(request.auth.uid)
+          ).data.status == 'aktif';
       }
 
       allow get, list: if masuk();
@@ -125,6 +147,7 @@ service cloud.firestore {
           'code', 'name', 'building', 'floor', 'location',
           'radiusMeters', 'cakupanLokasi', 'batasKeterlambatanMenit',
           'plusCode', 'pointType', 'roomCenterVerified', 'isActive',
+          'jamMinimalBukaSesi', 'jamMaksimalBukaSesi',
           'dibuatPada', 'diperbaruiPada'
         ])
         && dataLabValid(request.resource.data)
@@ -133,7 +156,7 @@ service cloud.firestore {
         && request.resource.data.dibuatPada == request.time
         && request.resource.data.diperbaruiPada == request.time;
 
-      allow update: if aslab()
+      allow update: if aslabDitugaskan()
         && request.resource.data.diperbaruiPada == request.time
         && (
           (
@@ -144,16 +167,24 @@ service cloud.firestore {
           || (
             request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly([
-                'name', 'building', 'floor', 'location',
-                'radiusMeters', 'cakupanLokasi', 'batasKeterlambatanMenit',
-                'plusCode', 'roomCenterVerified', 'diperbaruiPada'
+                'name',
+                'building',
+                'floor',
+                'location',
+                'radiusMeters',
+                'cakupanLokasi',
+                'batasKeterlambatanMenit',
+                'plusCode',
+                'roomCenterVerified',
+                'jamMinimalBukaSesi',
+                'jamMaksimalBukaSesi',
+                'diperbaruiPada'
               ])
             && request.resource.data.code == resource.data.code
             && dataLabValid(request.resource.data)
           )
         );
 
-      // Soft delete memakai isActive = false agar riwayat kelas/sesi/tagihan aman.
       allow delete: if false;
 
       match /mataKuliah/{mataKuliahId} {
@@ -161,10 +192,18 @@ service cloud.firestore {
         allow write: if false;
       }
 
+      // Penugasan Aslab pada laboratorium.
+      // Aslab dapat mendaftarkan penugasan aktif untuk dirinya sendiri saat membuat lab baru.
       match /penugasanAslab/{penugasanId} {
         allow read: if masuk()
           && (aslab() || asprak());
-        allow write: if false;
+        allow create: if aslab()
+          && penugasanId == request.auth.uid
+          && request.resource.data.aslabId == request.auth.uid
+          && request.resource.data.mataKuliahId == profil(request.auth.uid).mataKuliahId
+          && request.resource.data.labId == labId
+          && request.resource.data.status == 'aktif';
+        allow update, delete: if false;
       }
     }
 
@@ -178,7 +217,11 @@ service cloud.firestore {
 
       match /labs/{labId} {
         allow read: if masuk();
-        allow write: if false;
+        allow create: if aslab()
+          && mataKuliahId == profil(request.auth.uid).mataKuliahId
+          && request.resource.data.labId == labId
+          && request.resource.data.mataKuliahId == mataKuliahId;
+        allow update, delete: if false;
       }
     }
 
@@ -190,15 +233,15 @@ service cloud.firestore {
       allow get: if masuk()
         && (
           request.auth.uid == userId
-          || (
-            (asprak() || aslab())
-            && resource.data.peran == 'praktikan'
-          )
+          || (asprak() && resource.data.peran == 'praktikan')
+          || (aslab() && resource.data.peran in ['praktikan', 'asprak'])
         );
 
       allow list: if masuk()
-        && (asprak() || aslab())
-        && resource.data.peran == 'praktikan';
+        && (
+          (asprak() && resource.data.peran == 'praktikan')
+          || (aslab() && resource.data.peran in ['praktikan', 'asprak'])
+        );
 
       allow create: if masuk()
         && request.auth.uid == userId
@@ -246,7 +289,8 @@ service cloud.firestore {
           /databases/$(database)/documents/users/$(request.auth.uid)
         ).data.nomorInduk == nim;
 
-      allow get, list, update, delete: if false;
+      allow get: if aslab();
+      allow list, update, delete: if false;
     }
 
     // -----------------------------------------------------------------------
@@ -491,7 +535,6 @@ service cloud.firestore {
             || aslabPengelolaKelas(sesiInduk().kelasId)
           );
 
-        // Presensi normal oleh praktikan.
         allow create: if praktikan()
           && request.auth.uid == praktikanId
           && request.resource.data.keys().hasAll(['praktikanId', 'waktu'])
@@ -574,14 +617,9 @@ service cloud.firestore {
           && sesiInduk().status != 'ditutup'
           && request.auth.uid in kelasInduk().pesertaIds;
 
+        // Hasil analisis AI hanya ditulis oleh backend Vercel.
+        // Asprak hanya dapat mengubah keputusan pengajuan izin.
         allow update: if (
-          request.auth.uid == praktikanId
-          && praktikan()
-          && resource.data.status == 'menunggu'
-          && request.resource.data.status == resource.data.status
-          && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['kategoriAi', 'klasifikasiStatus', 'diprosesPada'])
-        ) || (
           operatorKelas()
           && resource.data.status == 'menunggu'
           && request.resource.data.status in ['disetujui', 'ditolak']
@@ -594,6 +632,22 @@ service cloud.firestore {
       }
     }
 
-    // Denda dan pembayaran tetap tertutup oleh default-deny.
+    // -----------------------------------------------------------------------
+    // Tagihan dan pembayaran
+    // -----------------------------------------------------------------------
+
+    match /tagihan/{tagihanId} {
+      allow get, list: if praktikan()
+        && resource.data.praktikanId == request.auth.uid;
+
+      allow write: if false;
+    }
+
+    match /pembayaran/{pembayaranId} {
+      allow get, list: if praktikan()
+        && resource.data.praktikanId == request.auth.uid;
+
+      allow write: if false;
+    }
   }
 }

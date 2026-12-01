@@ -235,20 +235,6 @@ export function DetailLaboratoriumScreen({
                         nilai={`${lab.latitude.toFixed(6)}, ${lab.longitude.toFixed(6)}`}
                       />
 
-                      <BarisInfo
-                        ikon={{
-                          ios: 'checkmark.seal',
-                          android: 'verified',
-                          web: 'verified',
-                        }}
-                        label="Titik ruangan"
-                        nilai={
-                          lab.roomCenterVerified
-                            ? 'Terverifikasi'
-                            : 'Belum terverifikasi'
-                        }
-                      />
-
                       {lab.plusCode && lab.plusCode !== '-' ? (
                         <BarisInfo
                           ikon={{
@@ -293,6 +279,16 @@ export function DetailLaboratoriumScreen({
                         }}
                         label="Batas keterlambatan"
                         nilai={`${lab.batasKeterlambatanMenit} menit`}
+                      />
+
+                      <BarisInfo
+                        ikon={{
+                          ios: 'timer',
+                          android: 'access_time',
+                          web: 'access_time',
+                        }}
+                        label="Jam buka sesi"
+                        nilai={`${lab.jamMinimalBukaSesi} – ${lab.jamMaksimalBukaSesi}`}
                       />
                     </Card>
 
