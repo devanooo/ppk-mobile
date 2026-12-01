@@ -595,19 +595,36 @@ service cloud.firestore {
     // -----------------------------------------------------------------------
     // Tagihan dan pembayaran denda
     // Praktikan hanya boleh membaca tagihan/pembayaran miliknya sendiri.
+    // Aslab boleh membaca tagihan pada mata kuliahnya dan pembayaran pada lab
+    // yang ditugaskan kepadanya.
     // Penulisan dilakukan eksklusif oleh backend Vercel melalui Admin SDK.
     // -----------------------------------------------------------------------
 
     match /tagihan/{tagihanId} {
-      allow get, list: if praktikan()
-        && resource.data.praktikanId == request.auth.uid;
+      allow get, list: if (
+        praktikan()
+        && resource.data.praktikanId == request.auth.uid
+      ) || (
+        aslab()
+        && resource.data.mataKuliahId == profil(request.auth.uid).mataKuliahId
+      );
 
       allow create, update, delete: if false;
     }
 
     match /pembayaran/{pembayaranId} {
-      allow get, list: if praktikan()
-        && resource.data.praktikanId == request.auth.uid;
+      allow get, list: if (
+        praktikan()
+        && resource.data.praktikanId == request.auth.uid
+      ) || (
+        aslab()
+        && exists(
+          /databases/$(database)/documents/labs/$(resource.data.laboratoriumId)/penugasanAslab/$(request.auth.uid)
+        )
+        && get(
+          /databases/$(database)/documents/labs/$(resource.data.laboratoriumId)/penugasanAslab/$(request.auth.uid)
+        ).data.status == 'aktif'
+      );
 
       allow create, update, delete: if false;
     }
