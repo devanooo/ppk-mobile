@@ -98,3 +98,17 @@ export function tanggalTagihanSingkat(
 
   return `${tanggal.getDate()}/${tanggal.getMonth() + 1}/${tanggal.getFullYear()}`;
 }
+
+/**
+ * Mengurutkan daftar tagihan terbaru lebih dulu di klien agar query Firestore
+ * tidak bergantung pada composite index (`where` + `orderBy`).
+ */
+export function urutkanTagihan<T extends Pick<TagihanFirestore, 'dibuatPada'>>(
+  daftar?: readonly T[] | null,
+): T[] {
+  if (!daftar || daftar.length === 0) return [];
+
+  return [...daftar].sort(
+    (a, b) => tanggalTagihan(b).getTime() - tanggalTagihan(a).getTime(),
+  );
+}
