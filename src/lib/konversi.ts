@@ -14,6 +14,10 @@ import type {
   IzinFirestore,
   TagihanFirestore,
   PembayaranFirestore,
+  MataKuliahFirestore,
+  MataKuliahLabFirestore,
+  LabKonfigurasiFirestore,
+  PenugasanAsprakFirestore,
 } from '@/types/firestore';
 
 /**
@@ -64,3 +68,19 @@ export const tagihanConverter =
 // Converter collection pembayaran
 export const pembayaranConverter =
   buatKonverter<PembayaranFirestore>();
+
+// Converter collection mataKuliah
+export const mataKuliahConverter =
+  buatKonverter<MataKuliahFirestore>();
+
+// Converter subcollection mataKuliah/{id}/labs
+export const mataKuliahLabConverter =
+  buatKonverter<MataKuliahLabFirestore>();
+
+// Converter collection labs (konfigurasi ruang fisik)
+export const labKonfigurasiConverter =
+  buatKonverter<LabKonfigurasiFirestore>();
+
+// Converter subcollection kelas/{id}/penugasanAsprak
+export const penugasanAsprakConverter =
+  buatKonverter<PenugasanAsprakFirestore>();
