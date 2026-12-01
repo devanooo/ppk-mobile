@@ -2,8 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { db } from '@/lib/firebase';
 import {
+  dengarkanKeuanganAslab,
   dengarkanSesiKelasAslab,
   hitungPraktikanUnik,
+  type ItemKeuanganAslab,
   type SesiMonitoringAslab,
 } from '@/lib/laboratorium';
 
@@ -19,13 +21,23 @@ type StateSesi = {
   pesanGalat?: string;
 };
 
+type StateKeuangan = {
+  kunci: string;
+  daftarKeuangan: ItemKeuanganAslab[];
+  status: StatusMuat;
+  pesanGalat?: string;
+};
+
 /**
- * Menggabungkan listener real-time ruang lab, kelas, dan sesi milik Aslab
- * untuk tab Dashboard dan Monitoring.
+ * Menggabungkan listener real-time ruang lab, kelas, sesi, dan tagihan denda
+ * milik Aslab untuk tab Dashboard dan Monitoring.
  */
 export function useMonitoringAslab(aslabId?: string, mataKuliahId?: string) {
   const [kunciMuat, setKunciMuat] = useState(0);
   const [stateSesi, setStateSesi] = useState<StateSesi | null>(null);
+  const [stateKeuangan, setStateKeuangan] = useState<StateKeuangan | null>(
+    null,
+  );
 
   const {
     data: daftarLab,
@@ -86,6 +98,39 @@ export function useMonitoringAslab(aslabId?: string, mataKuliahId?: string) {
   const sesiCocok =
     stateSesi && stateSesi.kunci === kunciAktif ? stateSesi : null;
 
+  useEffect(() => {
+    if (statusLab !== 'siap' || statusKelas !== 'siap') {
+      return;
+    }
+
+    const berhenti = dengarkanKeuanganAslab(
+      db,
+      { mataKuliahId, daftarLab, daftarKelas },
+      (hasil) => {
+        if (hasil.ok) {
+          setStateKeuangan({
+            kunci: kunciAktif,
+            daftarKeuangan: hasil.data,
+            status: 'siap',
+          });
+          return;
+        }
+
+        setStateKeuangan({
+          kunci: kunciAktif,
+          daftarKeuangan: [],
+          status: 'gagal',
+          pesanGalat: hasil.pesan,
+        });
+      },
+    );
+
+    return berhenti;
+  }, [daftarKelas, daftarLab, kunciAktif, mataKuliahId, statusKelas, statusLab]);
+
+  const keuanganCocok =
+    stateKeuangan && stateKeuangan.kunci === kunciAktif ? stateKeuangan : null;
+
   const totalPraktikanUnik = useMemo(
     () => hitungPraktikanUnik(daftarKelas),
     [daftarKelas],
@@ -115,6 +160,9 @@ export function useMonitoringAslab(aslabId?: string, mataKuliahId?: string) {
     daftarLab,
     daftarKelas,
     daftarSesi: sesiCocok?.daftarSesi ?? [],
+    daftarKeuangan: keuanganCocok?.daftarKeuangan ?? [],
+    statusKeuangan: keuanganCocok?.status ?? 'memuat',
+    pesanGalatKeuangan: keuanganCocok?.pesanGalat,
     mataKuliah,
     totalLab: daftarLab.length,
     totalLabAktif,
