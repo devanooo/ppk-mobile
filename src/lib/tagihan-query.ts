@@ -9,7 +9,6 @@
 import {
   collection,
   onSnapshot,
-  orderBy,
   query,
   where,
   type Firestore,
@@ -19,7 +18,7 @@ import type { TagihanFirestore } from '@/types/firestore';
 
 import { auth } from './firebase';
 import { pesanDariGalat } from './izin-aturan';
-import type { Tagihan } from './tagihan';
+import { urutkanTagihan, type Tagihan } from './tagihan';
 
 const URL_ENDPOINT = process.env.EXPO_PUBLIC_NOTIFIKASI_URL;
 
@@ -30,9 +29,8 @@ export type HasilMuatTagihan =
 /**
  * Mendengarkan tagihan milik satu praktikan, terbaru lebih dulu.
  *
- * Butuh Security Rules yang mengizinkan praktikan membaca tagihannya sendiri.
- * Sampai aturan itu dibuka, listener menerima `permission-denied` dan
- * mengembalikan `{ ok: false }` dengan pesan yang bisa ditampilkan.
+ * Tanpa `orderBy` di query agar tidak menuntut composite index Firestore;
+ * pengurutan dilakukan di klien lewat `urutkanTagihan`.
  */
 export function dengarkanTagihanPraktikan(
   db: Firestore,
@@ -42,7 +40,6 @@ export function dengarkanTagihanPraktikan(
   const kueri = query(
     collection(db, 'tagihan'),
     where('praktikanId', '==', praktikanId),
-    orderBy('dibuatPada', 'desc'),
   );
 
   return onSnapshot(
@@ -53,7 +50,7 @@ export function dengarkanTagihanPraktikan(
         ...(dokumen.data() as TagihanFirestore),
       }));
 
-      onData({ ok: true, data });
+      onData({ ok: true, data: urutkanTagihan(data) });
     },
     (galat) => {
       onData({ ok: false, pesan: pesanDariGalat(galat) });

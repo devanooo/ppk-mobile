@@ -11,6 +11,7 @@ import {
   labelStatusTagihan,
   tanggalTagihan,
   tanggalTagihanSingkat,
+  urutkanTagihan,
 } from './tagihan.ts';
 
 let jumlah = 0;
@@ -80,5 +81,11 @@ pastikan(
   'format singkat d/m/yyyy',
 );
 pastikan(tanggalTagihanSingkat({ dibuatPada: null }) === '—', 'tanggal kosong jadi strip');
+
+// Pengurutan terbaru lebih dulu tanpa composite index Firestore.
+const lama = { id: 'a', dibuatPada: { toDate: () => new Date('2026-11-29T06:00:00Z') } };
+const baru = { id: 'b', dibuatPada: { toDate: () => new Date('2026-11-30T06:00:00Z') } };
+const terurut = urutkanTagihan([lama, baru]);
+pastikan(terurut[0].id === 'b' && terurut[1].id === 'a', 'tagihan terbaru di atas');
 
 console.log(`OK ${jumlah} pemeriksaan tagihan`);
