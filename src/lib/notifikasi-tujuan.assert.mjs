@@ -26,10 +26,10 @@ pastikan(hasil.params.tagihanId === 'denda_s1_u1', 'tagihanId dibawa');
 
 // Pembayaran berhasil/gagal membuka riwayat pembayaran.
 hasil = tujuanNotifikasi('pembayaran-berhasil', { tagihanId: 'denda_s1_u1' });
-pastikan(hasil.ok && hasil.path === '/(praktikan)/denda', 'berhasil ke halaman denda');
+pastikan(hasil.ok && hasil.path === '/(praktikan)/pembayaran', 'berhasil ke riwayat pembayaran');
 
 hasil = tujuanNotifikasi('pembayaran-gagal', { tagihanId: 'denda_s1_u1' });
-pastikan(hasil.ok && hasil.path === '/(praktikan)/denda', 'gagal ke halaman denda');
+pastikan(hasil.ok && hasil.path === '/(praktikan)/pembayaran', 'gagal ke riwayat pembayaran');
 
 // Tipe sesi: sesi-dibuka dan jadwal-berubah membuka jadwal terkait.
 hasil = tujuanNotifikasi('sesi-dibuka', { sesiId: 's1' });

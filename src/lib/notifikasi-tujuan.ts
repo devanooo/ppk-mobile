@@ -37,7 +37,7 @@ export function tujuanNotifikasi(
     return { ok: false, pesan: 'Tipe notifikasi tidak ada.' };
   }
 
-  if (tipe === 'tagihan-baru' || tipe === 'pembayaran-berhasil' || tipe === 'pembayaran-gagal') {
+  if (tipe === 'tagihan-baru') {
     if (!terisi(referensi.tagihanId)) {
       return { ok: false, pesan: 'Notifikasi tagihan butuh identitas tagihan.' };
     }
@@ -45,6 +45,18 @@ export function tujuanNotifikasi(
     return {
       ok: true,
       path: '/(praktikan)/denda',
+      params: { tagihanId: referensi.tagihanId },
+    };
+  }
+
+  if (tipe === 'pembayaran-berhasil' || tipe === 'pembayaran-gagal') {
+    if (!terisi(referensi.tagihanId)) {
+      return { ok: false, pesan: 'Notifikasi pembayaran butuh identitas tagihan.' };
+    }
+
+    return {
+      ok: true,
+      path: '/(praktikan)/pembayaran',
       params: { tagihanId: referensi.tagihanId },
     };
   }
