@@ -3,10 +3,6 @@
 // Modul murni: tanpa React dan tanpa Firebase, supaya bisa diperiksa dengan
 // `node src/lib/tagihan-logic.assert.mjs`. Pembacaan Firestore ada di
 // `tagihan-query.ts`.
-//
-// Schema `tagihan` tidak punya field `alasan` (docs/database/firestore-schema.md
-// bagian 4.8, dikunci docs/decisions/sprint-4-technical-decisions.md §2.2).
-// Alasan karena itu diturunkan dari nominal, bukan disimpan.
 
 import type { Timestamp } from 'firebase/firestore';
 
@@ -36,10 +32,14 @@ export function formatRupiah(nominal: number): string {
   return `${tanda}Rp${ribuan}`;
 }
 
-/** Alasan tagihan diturunkan dari nominal, karena schema tidak menyimpannya. */
+/** Alasan tagihan dari field `alasan` yang tersimpan, atau turunan dari nominal. */
 export function alasanTagihan(
-  tagihan: Pick<TagihanFirestore, 'nominal'>,
+  tagihan: Pick<TagihanFirestore, 'nominal'> & { alasan?: string },
 ): string {
+  if (typeof tagihan.alasan === 'string' && tagihan.alasan.trim().length > 0) {
+    return tagihan.alasan.trim();
+  }
+
   return tagihan.nominal > 0
     ? PESAN_TAGIHAN.alasanTerlambat
     : PESAN_TAGIHAN.alasanTidakDiketahui;
@@ -56,4 +56,45 @@ export function tanggalTagihan(
   }
 
   return new Date(0);
+}
+
+/**
+ * Label status tagihan untuk ditampilkan (DVN-11).
+ *
+ * NFR-S4-09: status tidak hanya dibedakan lewat warna, jadi setiap status punya
+ * teks. Status di luar kontrak tetap berlabel alih-alih kosong, supaya chip di
+ * layar tidak tampil tanpa teks bila backend mengirim nilai yang belum dikenal.
+ */
+export function labelStatusTagihan(status: string): string {
+  switch (status) {
+    case 'belum-dibayar':
+      return 'Belum dibayar';
+    case 'pending':
+      return 'Menunggu pembayaran';
+    case 'dibayar':
+      return 'Lunas';
+    case 'gagal':
+      return 'Pembayaran gagal';
+    default:
+      return `Status: ${status}`;
+  }
+}
+
+/**
+ * Tanggal tagihan dalam format singkat `d/m/yyyy` untuk daftar.
+ *
+ * Disusun manual, bukan `toLocaleDateString`, karena dukungan locale berbeda
+ * antar engine JavaScript di perangkat. Tanggal rusak jatuh ke tanda strip, bukan
+ * "Invalid Date" yang tampil ke pengguna.
+ */
+export function tanggalTagihanSingkat(
+  nilai: Pick<TagihanFirestore, 'dibuatPada'> | null,
+): string {
+  const tanggal = nilai ? tanggalTagihan(nilai) : null;
+
+  if (!tanggal || Number.isNaN(tanggal.getTime()) || tanggal.getTime() === 0) {
+    return '—';
+  }
+
+  return `${tanggal.getDate()}/${tanggal.getMonth() + 1}/${tanggal.getFullYear()}`;
 }

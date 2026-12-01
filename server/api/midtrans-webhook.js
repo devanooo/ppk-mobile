@@ -32,7 +32,7 @@ async function tangani(req, res) {
     return;
   }
 
-  const { order_id } = badan;
+  const { order_id, payment_type, transaction_id } = badan;
 
   if (typeof order_id !== 'string' || !order_id) {
     res.status(400).json({ pesan: 'order_id tidak valid.' });
@@ -57,14 +57,23 @@ async function tangani(req, res) {
     return;
   }
 
+  const sekarang = new Date();
+  const perubahanPembayaran = {
+    status,
+    ...(typeof payment_type === 'string' && payment_type
+      ? { metode: payment_type }
+      : {}),
+    ...(typeof transaction_id === 'string' && transaction_id
+      ? { midtransTransactionId: transaction_id }
+      : {}),
+    ...(status === 'success' ? { diverifikasiPada: sekarang } : {}),
+  };
+
   await toko.runTransaction(async (transaksi) => {
     const rujukanTagihan = toko.collection('tagihan').doc(pembayaran.tagihanId);
     const tagihanDokumen = await transaksi.get(rujukanTagihan);
 
-    transaksi.update(rujukanPembayaran, {
-      status,
-      dibayarPada: status === 'success' ? new Date() : null,
-    });
+    transaksi.update(rujukanPembayaran, perubahanPembayaran);
 
     if (!tagihanDokumen.exists) return;
 
@@ -77,7 +86,10 @@ async function tangani(req, res) {
     // Hanya status tagihan yang bergerak. `presensi` tidak pernah disentuh,
     // jadi status kehadiran tidak berubah karena pembayaran (BR-S4-17).
     if (aksi.ubahTagihan) {
-      transaksi.update(rujukanTagihan, { status: aksi.statusBaru });
+      transaksi.update(rujukanTagihan, {
+        status: aksi.statusBaru,
+        diperbaruiPada: sekarang,
+      });
     }
   });
 

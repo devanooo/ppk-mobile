@@ -2,16 +2,20 @@
 //
 // POST /api/tagihan  { sesiId, praktikanId }
 //
-// Hanya Asprak pemilik sesi yang boleh memicu, dan hanya untuk praktikan yang
-// presensinya sudah tercatat pada sesi itu. Tagihan dibuat satu kali per
-// pasangan sesi-praktikan: ID dokumen memakai kunci idempotensi, jadi dua
-// pemanggilan tidak pernah menghasilkan tagihan kedua.
+// Dapat dipicu oleh praktikan pemilik presensi (setelah scan QR) atau Asprak
+// pemilik sesi. Tagihan dibuat satu kali per pasangan sesi-praktikan: ID
+// dokumen memakai kunci idempotensi, jadi dua pemanggilan tidak pernah
+// menghasilkan tagihan kedua.
 //
 // Penulisan dilakukan di sini karena Security Rules menutup akses tulis client
 // untuk koleksi `tagihan`; Admin SDK melewati rules.
 
 const { db, pemanggilDari } = require('../lib/admin');
-const { hitungDenda, kunciIdempotensiTagihan } = require('../lib/denda');
+const {
+  KONFIGURASI_DENDA_BAWAAN,
+  hitungDenda,
+  kunciIdempotensiTagihan,
+} = require('../lib/denda');
 const { susunTagihan } = require('../lib/tagihan');
 
 const ZONA_WAKTU = '+07:00';
@@ -65,8 +69,10 @@ async function tangani(req, res) {
 
   const sesi = sesiDokumen.data();
 
-  if (sesi.asistenId !== pemanggil.uid) {
-    res.status(403).json({ pesan: 'Hanya Asprak pemilik sesi.' });
+  if (pemanggil.uid !== praktikanId && pemanggil.uid !== sesi.asistenId) {
+    res.status(403).json({
+      pesan: 'Hanya praktikan terkait atau Asprak pemilik sesi.',
+    });
     return;
   }
 
@@ -94,9 +100,28 @@ async function tangani(req, res) {
     return;
   }
 
+  const kelasDokumen = await toko.collection('kelas').doc(sesi.kelasId).get();
+  const kelas = kelasDokumen.exists ? kelasDokumen.data() : {};
+
+  // Ambil batas keterlambatan dari konfigurasi ruang lab bila tersedia (DHR-10).
+  const labId = sesi.labId || kelas.laboratoriumId || kelas.labId;
+  let gracePeriodMenit = KONFIGURASI_DENDA_BAWAAN.gracePeriodMenit;
+
+  if (typeof labId === 'string' && labId) {
+    const labDokumen = await toko.collection('labs').doc(labId).get();
+    const batas = labDokumen.exists
+      ? labDokumen.data().batasKeterlambatanMenit
+      : undefined;
+
+    if (typeof batas === 'number' && Number.isFinite(batas) && batas >= 0) {
+      gracePeriodMenit = batas;
+    }
+  }
+
   const { terlambat, menitTerlambat, nominalDenda } = hitungDenda(
     waktuPresensi,
     sesiMulai,
+    { ...KONFIGURASI_DENDA_BAWAAN, gracePeriodMenit },
   );
 
   if (!terlambat || nominalDenda <= 0) {
@@ -109,9 +134,6 @@ async function tangani(req, res) {
     return;
   }
 
-  const kelasDokumen = await toko.collection('kelas').doc(sesi.kelasId).get();
-  const kelas = kelasDokumen.exists ? kelasDokumen.data() : {};
-
   // BR-S4-16: izin yang disetujui membebaskan denda sesi terkait.
   const izinDokumen = await toko
     .collection('sesi')
@@ -123,10 +145,12 @@ async function tangani(req, res) {
 
   const susunan = susunTagihan({
     praktikanId,
+    presensiId: presensiDokumen.id,
     sesiId,
     sesi,
     kelas,
     nominal: nominalDenda,
+    gracePeriodMenit,
     izinDisetujui: izin.status === 'disetujui',
     statusKehadiran: presensiDokumen.data().statusKehadiran,
   });
@@ -145,11 +169,13 @@ async function tangani(req, res) {
 
   const tagihanId = kunciIdempotensiTagihan(praktikanId, sesiId);
   const rujukan = toko.collection('tagihan').doc(tagihanId);
+  const sekarang = new Date();
 
   try {
     await rujukan.create({
       ...susunan.tagihan,
-      dibuatPada: new Date(),
+      dibuatPada: sekarang,
+      diperbaruiPada: sekarang,
     });
   } catch (galat) {
     if (galat && (galat.code === 6 || galat.code === 'already-exists')) {

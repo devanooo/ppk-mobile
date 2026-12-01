@@ -8,7 +8,9 @@ import {
   PESAN_TAGIHAN,
   alasanTagihan,
   formatRupiah,
+  labelStatusTagihan,
   tanggalTagihan,
+  tanggalTagihanSingkat,
 } from './tagihan.ts';
 
 let jumlah = 0;
@@ -40,7 +42,12 @@ pastikan(
 // Nominal negatif dipertahankan tandanya, tidak disembunyikan.
 pastikan(formatRupiah(-5000) === '-Rp5.000', 'nominal negatif ditandai');
 
-// Alasan diturunkan dari nominal karena schema tidak punya field alasan.
+// Alasan memakai field tersimpan bila ada, dan jatuh ke nominal bila kosong.
+pastikan(
+  alasanTagihan({ nominal: 10000, alasan: 'Terlambat lebih dari 15 menit' }) ===
+    'Terlambat lebih dari 15 menit',
+  'alasan tersimpan dipakai lebih dulu',
+);
 pastikan(
   alasanTagihan({ nominal: 10000 }) === PESAN_TAGIHAN.alasanTerlambat,
   'nominal positif memakai alasan keterlambatan',
@@ -49,6 +56,13 @@ pastikan(
   alasanTagihan({ nominal: 0 }) === PESAN_TAGIHAN.alasanTidakDiketahui,
   'nominal nol memakai alasan umum',
 );
+
+// Label status (NFR-S4-09).
+pastikan(labelStatusTagihan('belum-dibayar') === 'Belum dibayar', 'label belum dibayar');
+pastikan(labelStatusTagihan('pending') === 'Menunggu pembayaran', 'label pending');
+pastikan(labelStatusTagihan('dibayar') === 'Lunas', 'label lunas');
+pastikan(labelStatusTagihan('gagal') === 'Pembayaran gagal', 'label gagal');
+pastikan(labelStatusTagihan('asing') === 'Status: asing', 'status asing tetap berlabel');
 
 // Timestamp Firestore dibaca sebagai Date.
 const tiruanTimestamp = { toDate: () => new Date('2026-11-30T06:00:00Z') };
@@ -61,5 +75,10 @@ pastikan(
   tanggalTagihan({ dibuatPada: null })?.getTime() === 0,
   'timestamp kosong menjadi epoch',
 );
+pastikan(
+  tanggalTagihanSingkat({ dibuatPada: tiruanTimestamp }) === '30/11/2026',
+  'format singkat d/m/yyyy',
+);
+pastikan(tanggalTagihanSingkat({ dibuatPada: null }) === '—', 'tanggal kosong jadi strip');
 
 console.log(`OK ${jumlah} pemeriksaan tagihan`);
