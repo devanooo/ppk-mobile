@@ -2,7 +2,7 @@ import { Tabs } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { SymbolView } from 'expo-symbols';
 
-import { FloatingTabBar } from '@/components/ui';
+import { TabBarAslab } from '@/features/aslab/tab-bar-aslab';
 import { useTabBarLayout } from '@/hooks/use-tab-bar-layout';
 
 /**
@@ -13,17 +13,17 @@ import { useTabBarLayout } from '@/hooks/use-tab-bar-layout';
 export default function AslabLayout() {
   const { layarUtama, sceneStyle } = useTabBarLayout();
 
-  function TabBarAslab(props: BottomTabBarProps) {
+  function renderTabBar(props: BottomTabBarProps) {
     if (!layarUtama) {
       return null;
     }
 
-    return <FloatingTabBar {...props} />;
+    return <TabBarAslab {...props} />;
   }
 
   return (
     <Tabs
-      tabBar={(props) => <TabBarAslab {...props} />}
+      tabBar={(props) => renderTabBar(props)}
       screenOptions={{ headerShown: false, sceneStyle }}
     >
       <Tabs.Screen
@@ -65,7 +65,7 @@ export default function AslabLayout() {
       <Tabs.Screen
         name="distribusi"
         options={{
-          title: 'Distribusi',
+          title: 'Anggota',
           popToTopOnBlur: true,
           tabBarIcon: ({ color }) => (
             <SymbolView
@@ -88,9 +88,9 @@ export default function AslabLayout() {
           tabBarIcon: ({ color }) => (
             <SymbolView
               name={{
-                ios: 'waveform.path.ecg',
-                android: 'monitoring',
-                web: 'monitoring',
+                ios: 'desktopcomputer',
+                android: 'monitor',
+                web: 'monitor',
               }}
               tintColor={color}
             />

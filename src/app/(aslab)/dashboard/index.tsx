@@ -10,6 +10,9 @@ export default function DashboardAslabRoute() {
     totalKelas,
     totalPraktikanUnik,
     daftarSesi,
+    daftarKeuangan,
+    statusKeuangan,
+    pesanGalatKeuangan,
     status,
     pesanGalat,
     cobaLagi,
@@ -21,11 +24,14 @@ export default function DashboardAslabRoute() {
 
   return (
     <DashboardAslabScreen
+      daftarKeuangan={daftarKeuangan}
       daftarSesi={daftarSesi}
       namaMataKuliah={mataKuliah?.nama}
       onCobaLagi={cobaLagi}
       pesanGalat={pesanGalat}
+      pesanGalatKeuangan={pesanGalatKeuangan}
       status={status}
+      statusKeuangan={statusKeuangan}
       totalKelas={totalKelas}
       totalLabAktif={totalLabAktif}
       totalPraktikanUnik={totalPraktikanUnik}

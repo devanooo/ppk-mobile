@@ -1,6 +1,6 @@
 import { useRouter, type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import {
   AppButton,
@@ -13,9 +13,11 @@ import {
 import {
   apakahDalamRentangWaktu,
   formatLabelRentangPatokan,
+  type ItemKeuanganAslab,
   type RentangFilterWaktu,
   type SesiMonitoringAslab,
 } from '@/lib/laboratorium';
+import { formatRupiah } from '@/lib/tagihan';
 import type { User } from '@/types';
 
 import { KerangkaTabAslab } from './kerangka-tab-aslab';
@@ -34,6 +36,9 @@ type DashboardAslabScreenProps = {
   totalKelas: number;
   totalPraktikanUnik: number;
   daftarSesi: SesiMonitoringAslab[];
+  daftarKeuangan: ItemKeuanganAslab[];
+  statusKeuangan: 'memuat' | 'siap' | 'gagal';
+  pesanGalatKeuangan?: string;
   status: 'memuat' | 'siap' | 'gagal';
   pesanGalat?: string;
   onCobaLagi: () => void;
@@ -46,6 +51,9 @@ export function DashboardAslabScreen({
   totalKelas,
   totalPraktikanUnik,
   daftarSesi,
+  daftarKeuangan,
+  statusKeuangan,
+  pesanGalatKeuangan,
   status,
   pesanGalat,
   onCobaLagi,
@@ -99,6 +107,22 @@ export function DashboardAslabScreen({
   );
 
   const labelRentang = formatLabelRentangPatokan(patokanTanggal, rentang);
+
+  const keuanganTerfilter = useMemo(
+    () =>
+      daftarKeuangan.filter((item) =>
+        apakahDalamRentangWaktu(item.tanggal, rentang, patokanTanggal),
+      ),
+    [daftarKeuangan, patokanTanggal, rentang],
+  );
+
+  const totalDendaLunas = useMemo(
+    () =>
+      keuanganTerfilter
+        .filter((item) => item.status === 'dibayar')
+        .reduce((acc, item) => acc + item.nominal, 0),
+    [keuanganTerfilter],
+  );
 
   return (
     <KerangkaTabAslab
@@ -168,13 +192,48 @@ export function DashboardAslabScreen({
             </View>
 
             <Card tone="muted" className="gap-one">
-              <Text className="text-caption text-textSecondary">
-                Penerimaan Denda ({labelRentang})
-              </Text>
-              <Text className="text-small font-medium text-textSecondary">
-                Ringkasan penerimaan denda akan aktif pada Tahap 8 setelah
-                modul keuangan terhubung.
-              </Text>
+              <View className="flex-row items-center justify-between gap-two">
+                <Text className="flex-1 text-caption text-textSecondary">
+                  Penerimaan Denda ({labelRentang})
+                </Text>
+                <Pressable
+                  accessibilityLabel="Buka tab keuangan denda"
+                  accessibilityRole="button"
+                  hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
+                  onPress={() => router.push('/(aslab)/keuangan' as Href)}
+                  className="active:opacity-70"
+                >
+                  <Text className="text-caption font-semibold text-primary">
+                    Lihat Rincian
+                  </Text>
+                </Pressable>
+              </View>
+              {statusKeuangan === 'memuat' ? (
+                <Skeleton className="h-8 w-40 rounded-md" />
+              ) : statusKeuangan === 'gagal' ? (
+                <View className="gap-two">
+                  <Text className="text-small text-textSecondary">
+                    {pesanGalatKeuangan ??
+                      'Data penerimaan denda belum dapat dimuat.'}
+                  </Text>
+                  <AppButton
+                    accessibilityLabel="Muat ulang data penerimaan denda"
+                    label="Muat Ulang"
+                    onPress={onCobaLagi}
+                    size="sm"
+                    variant="secondary"
+                  />
+                </View>
+              ) : (
+                <>
+                  <Text className="text-subtitle font-bold text-text">
+                    {formatRupiah(totalDendaLunas)}
+                  </Text>
+                  <Text className="text-caption text-textSecondary">
+                    {keuanganTerfilter.length} catatan tagihan pada rentang ini
+                  </Text>
+                </>
+              )}
             </Card>
 
             <SectionHeader

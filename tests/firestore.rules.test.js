@@ -389,3 +389,179 @@ test("Asprak tidak dapat menghapus kelas", async () => {
 
   await assertFails(deleteDoc(doc(db, "kelas/k1")));
 });
+
+// --------------------------------------------------
+// ASLAB & KEUANGAN (DHR-20)
+// --------------------------------------------------
+
+test("Aslab dapat membuat kelas pada mata kuliahnya dan ditolak pada mata kuliah lain", async () => {
+  await seedDasar();
+
+  const db = testEnv.authenticatedContext("a1").firestore();
+
+  await assertSucceeds(
+    setDoc(doc(db, "kelas/k2"), {
+      ...dataKelas,
+      nama: "Kelas B",
+      dibuatPada: serverTimestamp(),
+    })
+  );
+
+  await assertFails(
+    setDoc(doc(db, "kelas/k3"), {
+      ...dataKelas,
+      nama: "Kelas Lain",
+      mataKuliahId: "mk-2",
+      dibuatPada: serverTimestamp(),
+    })
+  );
+});
+
+test("Aslab dapat menugaskan dan menonaktifkan Asprak, tetapi tidak dapat menghapus atau menugaskan Praktikan", async () => {
+  await seedDasar();
+  await seed({
+    "users/ap2": profilAsprak,
+  });
+
+  const db = testEnv.authenticatedContext("a1").firestore();
+
+  await assertSucceeds(
+    setDoc(doc(db, "kelas/k1/penugasanAsprak/ap2"), {
+      asprakId: "ap2",
+      uid: "ap2",
+      kelasId: "k1",
+      status: "aktif",
+      urutan: 2,
+      dibuatPada: serverTimestamp(),
+    })
+  );
+
+  await assertSucceeds(
+    updateDoc(doc(db, "kelas/k1/penugasanAsprak/ap1"), {
+      status: "nonaktif",
+      dinonaktifkanPada: serverTimestamp(),
+    })
+  );
+
+  await assertFails(deleteDoc(doc(db, "kelas/k1/penugasanAsprak/ap1")));
+
+  await assertFails(
+    setDoc(doc(db, "kelas/k1/penugasanAsprak/p1"), {
+      asprakId: "p1",
+      uid: "p1",
+      kelasId: "k1",
+      status: "aktif",
+      urutan: 2,
+      dibuatPada: serverTimestamp(),
+    })
+  );
+});
+
+test("Aslab dapat membaca sesi dan presensi, tetapi tidak dapat membuka sesi", async () => {
+  await seedDasar({ sesiStatus: "belum-dibuka" });
+  await seed({
+    "sesi/s1/presensi/p1": {
+      praktikanId: "p1",
+      waktu: new Date(),
+    },
+  });
+
+  const db = testEnv.authenticatedContext("a1").firestore();
+
+  await assertSucceeds(getDoc(doc(db, "sesi/s1")));
+  await assertSucceeds(getDoc(doc(db, "sesi/s1/presensi/p1")));
+  await assertFails(
+    updateDoc(doc(db, "sesi/s1"), {
+      status: "dibuka",
+      dibukaPada: serverTimestamp(),
+    })
+  );
+});
+
+test("Aslab dapat memperbarui status aktif ruang lab, sedangkan Asprak ditolak", async () => {
+  await seedDasar();
+
+  const dbAslab = testEnv.authenticatedContext("a1").firestore();
+  const dbAsprak = testEnv.authenticatedContext("ap1").firestore();
+
+  await assertSucceeds(
+    updateDoc(doc(dbAslab, "labs/lab-1"), {
+      isActive: false,
+      diperbaruiPada: serverTimestamp(),
+    })
+  );
+
+  await assertFails(
+    updateDoc(doc(dbAsprak, "labs/lab-1"), {
+      isActive: false,
+      diperbaruiPada: serverTimestamp(),
+    })
+  );
+});
+
+test("Aslab dapat membaca tagihan dan pembayaran lab miliknya, tetapi ditolak untuk lab lain dan ditolak menulis", async () => {
+  await seedDasar();
+  await seed({
+    "labs/lab-1/penugasanAslab/a1": { status: "aktif" },
+    "tagihan/t1": {
+      praktikanId: "p1",
+      presensiId: "p1",
+      sesiId: "s1",
+      kelasId: "k1",
+      mataKuliahId: "mk-1",
+      laboratoriumId: "lab-1",
+      nominal: 10000,
+      alasan: "Terlambat > 15 menit",
+      status: "dibayar",
+      dibuatPada: new Date(),
+      diperbaruiPada: new Date(),
+    },
+    "tagihan/t-lain": {
+      praktikanId: "p1",
+      presensiId: "p1",
+      sesiId: "s-lain",
+      kelasId: "k-lain",
+      mataKuliahId: "mk-2",
+      laboratoriumId: "lab-2",
+      nominal: 10000,
+      alasan: "Terlambat > 15 menit",
+      status: "belum-dibayar",
+      dibuatPada: new Date(),
+      diperbaruiPada: new Date(),
+    },
+    "pembayaran/pay-1": {
+      tagihanId: "t1",
+      orderId: "pay-1",
+      praktikanId: "p1",
+      laboratoriumId: "lab-1",
+      nominal: 10000,
+      status: "success",
+      dibuatPada: new Date(),
+    },
+    "pembayaran/pay-lain": {
+      tagihanId: "t-lain",
+      orderId: "pay-lain",
+      praktikanId: "p1",
+      laboratoriumId: "lab-2",
+      nominal: 10000,
+      status: "pending",
+      dibuatPada: new Date(),
+    },
+  });
+
+  const db = testEnv.authenticatedContext("a1").firestore();
+
+  await assertSucceeds(getDoc(doc(db, "tagihan/t1")));
+  await assertFails(getDoc(doc(db, "tagihan/t-lain")));
+  await assertSucceeds(getDoc(doc(db, "pembayaran/pay-1")));
+  await assertFails(getDoc(doc(db, "pembayaran/pay-lain")));
+
+  await assertFails(
+    setDoc(doc(db, "tagihan/t-palsu"), {
+      praktikanId: "p1",
+      mataKuliahId: "mk-1",
+      nominal: 10000,
+      status: "dibayar",
+    })
+  );
+});

@@ -19,8 +19,14 @@ import { KONFIGURASI_DENDA_BAWAAN } from '@/lib/denda';
 import {
   mataKuliahLabConverter,
   sesiConverter,
+  tagihanConverter,
   userConverter,
 } from '@/lib/konversi';
+import {
+  alasanTagihan,
+  tanggalTagihan,
+  tanggalTagihanSingkat,
+} from '@/lib/tagihan';
 import {
   OPSI_RENTANG_WAKTU,
   adalahHariSama,
@@ -35,6 +41,7 @@ import {
   type RentangFilterWaktu,
 } from '@/lib/validasi';
 import type { StatusSesi } from '@/types';
+import type { StatusTagihanFirestore } from '@/types/firestore';
 
 export {
   OPSI_RENTANG_WAKTU,
@@ -808,5 +815,160 @@ export function dengarkanSesiKelasAslab(
     for (const berhenti of daftarBerhenti) {
       berhenti();
     }
+  };
+}
+
+export type ItemKeuanganAslab = {
+  id: string;
+  praktikanId: string;
+  praktikanNama: string;
+  praktikanNim: string;
+  kelasId: string;
+  kelasNama: string;
+  laboratoriumId: string;
+  labNama: string;
+  nominal: number;
+  alasan: string;
+  status: StatusTagihanFirestore;
+  tanggal: string;
+  tanggalLabel: string;
+  dibuatPadaMs: number;
+};
+
+function formatTanggalIsoLokal(tanggal: Date): string {
+  if (Number.isNaN(tanggal.getTime()) || tanggal.getTime() === 0) {
+    return '';
+  }
+  const tahun = tanggal.getFullYear();
+  const bulan = String(tanggal.getMonth() + 1).padStart(2, '0');
+  const hari = String(tanggal.getDate()).padStart(2, '0');
+  return `${tahun}-${bulan}-${hari}`;
+}
+
+/**
+ * Mendengarkan daftar tagihan denda pada mata kuliah yang dikelola Aslab
+ * secara real-time, lalu memperkaya nama praktikan, kelas, dan ruang lab.
+ */
+export function dengarkanKeuanganAslab(
+  db: Firestore,
+  {
+    mataKuliahId,
+    daftarLab,
+    daftarKelas,
+  }: {
+    mataKuliahId?: string;
+    daftarLab: { id: string; name: string }[];
+    daftarKelas: { id: string; nama: string; lab: string; labId: string }[];
+  },
+  onData: (hasil: HasilMuatMonitoring<ItemKeuanganAslab[]>) => void,
+): Unsubscribe {
+  const mkId = mataKuliahId?.trim();
+  if (!mkId) {
+    onData({ ok: true, data: [] });
+    return () => {};
+  }
+
+  let aktif = true;
+  const praktikanCache = new Map<
+    string,
+    { nama: string; nomorInduk: string }
+  >();
+  const labNamaById = new Map(daftarLab.map((item) => [item.id, item.name]));
+  const kelasById = new Map(daftarKelas.map((item) => [item.id, item]));
+
+  async function ambilProfilPraktikan(
+    uid: string,
+  ): Promise<{ nama: string; nomorInduk: string }> {
+    const bersih = uid.trim();
+    if (!bersih) {
+      return { nama: 'Praktikan', nomorInduk: '-' };
+    }
+    const tersimpan = praktikanCache.get(bersih);
+    if (tersimpan) return tersimpan;
+
+    try {
+      const snap = await getDoc(
+        doc(db, 'users', bersih).withConverter(userConverter),
+      );
+      const profil = snap.exists()
+        ? {
+            nama: snap.data().nama,
+            nomorInduk: snap.data().nomorInduk || '-',
+          }
+        : {
+            nama: `Praktikan (${bersih.slice(0, 6)})`,
+            nomorInduk: '-',
+          };
+      praktikanCache.set(bersih, profil);
+      return profil;
+    } catch {
+      return {
+        nama: `Praktikan (${bersih.slice(0, 6)})`,
+        nomorInduk: '-',
+      };
+    }
+  }
+
+  const rujukan = query(
+    collection(db, 'tagihan').withConverter(tagihanConverter),
+    where('mataKuliahId', '==', mkId),
+  );
+
+  const berhenti = onSnapshot(
+    rujukan,
+    (snapshot) => {
+      void (async () => {
+        try {
+          const baris = await Promise.all(
+            snapshot.docs.map(async (dok) => {
+              const data = dok.data();
+              const profil = await ambilProfilPraktikan(data.praktikanId);
+              const kelas = kelasById.get(data.kelasId);
+              const labNama =
+                labNamaById.get(data.laboratoriumId) ??
+                kelas?.lab ??
+                data.laboratoriumId;
+              const tanggalObj = tanggalTagihan(data);
+
+              return {
+                id: dok.id,
+                praktikanId: data.praktikanId,
+                praktikanNama: profil.nama,
+                praktikanNim: profil.nomorInduk,
+                kelasId: data.kelasId,
+                kelasNama: kelas?.nama ?? 'Kelas Praktikum',
+                laboratoriumId: data.laboratoriumId,
+                labNama,
+                nominal: Number.isFinite(data.nominal) ? data.nominal : 0,
+                alasan: alasanTagihan(data),
+                status: data.status,
+                tanggal: formatTanggalIsoLokal(tanggalObj),
+                tanggalLabel: tanggalTagihanSingkat(data),
+                dibuatPadaMs: tanggalObj.getTime(),
+              } satisfies ItemKeuanganAslab;
+            }),
+          );
+
+          baris.sort((a, b) => b.dibuatPadaMs - a.dibuatPadaMs);
+          if (aktif) {
+            onData({ ok: true, data: baris });
+          }
+        } catch (error) {
+          if (aktif) {
+            onData({ ok: false, pesan: pesanGalatLab(error) });
+          }
+        }
+      })();
+    },
+    (error) => {
+      if (aktif) {
+        onData({ ok: false, pesan: pesanGalatLab(error) });
+      }
+    },
+  );
+
+  return () => {
+    aktif = false;
+    berhenti();
   };
 }
