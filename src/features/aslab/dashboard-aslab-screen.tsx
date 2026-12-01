@@ -1,6 +1,6 @@
 import { useRouter, type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import {
   AppButton,
@@ -193,24 +193,37 @@ export function DashboardAslabScreen({
 
             <Card tone="muted" className="gap-one">
               <View className="flex-row items-center justify-between gap-two">
-                <Text className="text-caption text-textSecondary">
+                <Text className="flex-1 text-caption text-textSecondary">
                   Penerimaan Denda ({labelRentang})
                 </Text>
-                <AppButton
+                <Pressable
                   accessibilityLabel="Buka tab keuangan denda"
-                  label="Lihat Rincian"
+                  accessibilityRole="button"
+                  hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
                   onPress={() => router.push('/(aslab)/keuangan' as Href)}
-                  size="sm"
-                  variant="ghost"
-                />
+                  className="active:opacity-70"
+                >
+                  <Text className="text-caption font-semibold text-primary">
+                    Lihat Rincian
+                  </Text>
+                </Pressable>
               </View>
               {statusKeuangan === 'memuat' ? (
                 <Skeleton className="h-8 w-40 rounded-md" />
               ) : statusKeuangan === 'gagal' ? (
-                <Text className="text-small text-textSecondary">
-                  {pesanGalatKeuangan ??
-                    'Data penerimaan denda belum dapat dimuat.'}
-                </Text>
+                <View className="gap-two">
+                  <Text className="text-small text-textSecondary">
+                    {pesanGalatKeuangan ??
+                      'Data penerimaan denda belum dapat dimuat.'}
+                  </Text>
+                  <AppButton
+                    accessibilityLabel="Muat ulang data penerimaan denda"
+                    label="Muat Ulang"
+                    onPress={onCobaLagi}
+                    size="sm"
+                    variant="secondary"
+                  />
+                </View>
               ) : (
                 <>
                   <Text className="text-subtitle font-bold text-text">
