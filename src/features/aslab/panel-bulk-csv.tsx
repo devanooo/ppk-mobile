@@ -69,7 +69,6 @@ const LABEL_KOLOM: Record<JenisBulkInsert, Record<string, string>> = {
   praktikan: {
     nim: 'NIM (14 digit angka)',
     namaKelas: 'Nama Kelas Tujuan',
-    namaPraktikan: 'Nama Praktikan (opsional)',
   },
   asprak: {
     nomorInduk: 'Nomor Induk Asprak',
@@ -97,6 +96,7 @@ export function PanelBulkCsv({
   const [barisReview, setBarisReview] = useState<BarisUmum[]>([]);
   const [tahapReview, setTahapReview] = useState(false);
   const [konfirmasiSimpan, setKonfirmasiSimpan] = useState(false);
+  const [pesanGalatModal, setPesanGalatModal] = useState<string | null>(null);
   const [modalKodeLab, setModalKodeLab] = useState(false);
   const [cariKodeLab, setCariKodeLab] = useState('');
   const [menyimpan, setMenyimpan] = useState(false);
@@ -106,36 +106,31 @@ export function PanelBulkCsv({
   } | null>(null);
 
   const isiTemplateKontekstual = useMemo(() => {
-    if (jenis !== 'kelas' || matkulList.length === 0) {
-      return infoTemplate.isi;
+    if (jenis === 'kelas' && matkulList.length > 0) {
+      const namaMatkul = matkulList[0].nama;
+      const kodeLab1 = ruangLabList[0]?.code ?? 'LAB_AP';
+      const kodeLab2 = ruangLabList[1]?.code ?? kodeLab1;
+
+      return [
+        'mata_kuliah,nama_kelas,kode_lab',
+        `${namaMatkul},Kelas C,${kodeLab1}`,
+        `${namaMatkul},Kelas D,${kodeLab2}`,
+      ].join('\n');
     }
 
-    const namaMatkul = matkulList[0].nama;
-    const kodeLab1 = ruangLabList[0]?.code ?? 'LAB_AP';
-    const kodeLab2 = ruangLabList[1]?.code ?? kodeLab1;
+    if (jenis === 'praktikan' && kelasList.length > 0) {
+      const kelas1 = kelasList[0].nama;
+      const kelas2 = kelasList[1]?.nama ?? kelas1;
 
-    return [
-      'mata_kuliah,nama_kelas,kode_lab',
-      `${namaMatkul},Kelas C,${kodeLab1}`,
-      `${namaMatkul},Kelas D,${kodeLab2}`,
-    ].join('\n');
-  }, [infoTemplate.isi, jenis, matkulList, ruangLabList]);
-
-  const contohBermasalahKontekstual = useMemo(() => {
-    if (jenis !== 'kelas' || matkulList.length === 0) {
-      return infoTemplate.contohBermasalah;
+      return [
+        'nim,nama_kelas',
+        `24060123120001,${kelas1}`,
+        `24060123120002,${kelas2}`,
+      ].join('\n');
     }
 
-    const namaMatkul = matkulList[0].nama;
-    const kodeLab1 = ruangLabList[0]?.code ?? 'LAB_AP';
-
-    return [
-      'mata_kuliah,nama_kelas,kode_lab',
-      `${namaMatkul},Kelas C,${kodeLab1}`,
-      `${namaMatkul},,${kodeLab1}`,
-      'Mata Kuliah Lain,Kelas A,LAB_Z',
-    ].join('\n');
-  }, [infoTemplate.contohBermasalah, jenis, matkulList, ruangLabList]);
+    return infoTemplate.isi;
+  }, [infoTemplate.isi, jenis, kelasList, matkulList, ruangLabList]);
 
   const jumlahDiterima = barisReview.filter(
     (b) => b.status === 'diterima',
@@ -284,17 +279,19 @@ export function PanelBulkCsv({
       setKonfirmasiSimpan(false);
     }
 
-    setUmpanBalik({
-      jenis: hasil.ok ? 'sukses' : 'gagal',
-      pesan: hasil.pesan,
-    });
-
     if (hasil.ok) {
+      setUmpanBalik({
+        jenis: 'sukses',
+        pesan: hasil.pesan,
+      });
       setTahapReview(false);
       setBarisReview([]);
       setTeksCsv('');
       onSelesaiSimpan?.(hasil.pesan);
+      return;
     }
+
+    setPesanGalatModal(hasil.pesan);
   }
 
   return (
@@ -346,9 +343,9 @@ export function PanelBulkCsv({
             ) : null}
 
             <AppButton
-              accessibilityLabel="Muat contoh format CSV untuk simulasi review"
+              accessibilityLabel="Muat contoh format CSV sesuai panduan"
               label="Muat Contoh CSV"
-              onPress={() => setTeksCsv(contohBermasalahKontekstual)}
+              onPress={() => setTeksCsv(isiTemplateKontekstual)}
               size="sm"
               variant="ghost"
             />
@@ -541,6 +538,49 @@ export function PanelBulkCsv({
                 label={menyimpan ? 'Menyimpan...' : 'Simpan'}
                 loading={menyimpan}
                 onPress={() => void konfirmasiSimpanBulk()}
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        animationType="fade"
+        onRequestClose={() => setPesanGalatModal(null)}
+        statusBarTranslucent
+        transparent
+        visible={pesanGalatModal !== null}
+      >
+        <View className="flex-1 items-center justify-center bg-overlay/50 px-four">
+          <Pressable
+            accessibilityLabel="Tutup popup gagal simpan bulk"
+            accessibilityRole="button"
+            className="absolute inset-0"
+            onPress={() => setPesanGalatModal(null)}
+          />
+
+          <View
+            accessibilityViewIsModal
+            className="w-full max-w-md gap-three rounded-xl border border-border bg-backgroundElement p-four"
+            style={gayaBayangan}
+          >
+            <Text className="text-subtitle font-semibold text-danger">
+              Gagal Menyimpan Bulk Insert
+            </Text>
+            <Text className="text-small text-text">
+              {pesanGalatModal}
+            </Text>
+            <Text className="text-caption text-textSecondary">
+              Perbaiki atau tolak baris bermasalah di layar review sebelum menyimpan ulang.
+            </Text>
+
+            <View className="pt-one">
+              <AppButton
+                accessibilityLabel="Tutup pesan gagal bulk insert"
+                fullWidth
+                label="Tutup & Perbaiki"
+                onPress={() => setPesanGalatModal(null)}
+                variant="primary"
               />
             </View>
           </View>
