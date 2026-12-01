@@ -1,3 +1,4 @@
+
 import { Tabs } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { SymbolView } from 'expo-symbols';
@@ -39,6 +40,7 @@ export default function PraktikanLayout() {
           ),
         }}
       />
+
       <Tabs.Screen
         name="riwayat"
         options={{
@@ -51,6 +53,20 @@ export default function PraktikanLayout() {
           ),
         }}
       />
+
+      <Tabs.Screen
+        name="presensi-qr"
+        options={{
+          title: 'Presensi QR',
+          tabBarIcon: ({ color }) => (
+            <SymbolView
+              name={{ ios: 'qrcode.viewfinder', android: 'qr_code_scanner' }}
+              tintColor={color}
+            />
+          ),
+        }}
+      />
+
       <Tabs.Screen
         name="izin"
         options={{
@@ -58,6 +74,19 @@ export default function PraktikanLayout() {
           tabBarIcon: ({ color }) => (
             <SymbolView
               name={{ ios: 'doc.text', android: 'description' }}
+              tintColor={color}
+            />
+          ),
+        }}
+      />
+
+      <Tabs.Screen
+        name="denda"
+        options={{
+          title: 'Denda',
+          tabBarIcon: ({ color }) => (
+            <SymbolView
+              name={{ ios: 'creditcard', android: 'payments' }}
               tintColor={color}
             />
           ),
