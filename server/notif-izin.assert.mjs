@@ -114,4 +114,15 @@ pastikan(
   'sesi tanpa asistenId tidak memberi akses',
 );
 
+pastikan(
+  bolehPicuNotifikasi({
+    tipe: 'tagihan-baru',
+    tagihan,
+    sesi: { asistenId: 'aslab-1' },
+    asprakAktif: ['asprak-2'],
+    uid: 'asprak-2',
+  }) === true,
+  'asprak aktif dari penugasanAsprak boleh memicu tagihan-baru',
+);
+
 console.log(`OK ${jumlah} pemeriksaan izin notifikasi`);

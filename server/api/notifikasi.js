@@ -12,6 +12,11 @@ const {
   rencanaNotifikasiTagihan,
 } = require('../lib/notifikasi-tagihan');
 const { buatPesanPush, urlLogoPraktikumku } = require('../lib/pesan-push');
+const {
+  apakahAsprakSesi,
+  apakahOperatorJadwal,
+  daftarAsprakAktif,
+} = require('../lib/penugasan');
 
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 const KOLEKSI_TOKEN = 'tokenPerangkat';
@@ -181,9 +186,11 @@ async function tanganiNotifikasiTagihan({ res, db, tipe, tagihanId, pemanggil })
   const sesiDokumen = await db.collection('sesi').doc(tagihan.sesiId).get();
   const sesi = sesiDokumen.exists ? sesiDokumen.data() : {};
 
-  // Asprak pemilik sesi memicu `tagihan-baru`; praktikan pemilik tagihan memicu
+  const asprakAktif = await daftarAsprakAktif(db, sesi.kelasId, sesi);
+
+  // Asprak pengampu sesi memicu `tagihan-baru`; praktikan pemilik tagihan memicu
   // notifikasi pembayaran. Selain itu ditolak.
-  if (!bolehPicuNotifikasi({ tipe, tagihan, sesi, uid: pemanggil.uid })) {
+  if (!bolehPicuNotifikasi({ tipe, tagihan, sesi, asprakAktif, uid: pemanggil.uid })) {
     res.status(403).json({ pesan: 'Tidak berhak memicu notifikasi ini.' });
     return;
   }
@@ -359,7 +366,12 @@ async function tangani(req, res) {
       ? String(penggunaDokumen.data().nama || 'Praktikan')
       : 'Praktikan';
 
-    penerima = [sesi.asistenId];
+    penerima = await daftarAsprakAktif(db, sesi.kelasId, sesi, kelas);
+    if (penerima.length === 0) {
+      res.status(200).json({ ok: true, terkirim: 0 });
+      return;
+    }
+
     kunci = kunciPeristiwa(tipe, sesiId, [
       pemanggil.uid,
       keMillis(izin.dibuatPada),
@@ -369,8 +381,24 @@ async function tangani(req, res) {
       body: `${nama} mengajukan izin untuk ${kelas.nama} · ${sesi.tanggal}`,
     };
   } else {
-    if (sesi.asistenId !== pemanggil.uid) {
-      res.status(403).json({ pesan: 'Hanya asisten pemilik sesi.' });
+    const berhak =
+      tipe === 'jadwal-berubah'
+        ? await apakahOperatorJadwal({
+            db,
+            kelasId: sesi.kelasId,
+            kelas,
+            sesi,
+            uid: pemanggil.uid,
+          })
+        : await apakahAsprakSesi({
+            db,
+            kelasId: sesi.kelasId,
+            sesi,
+            uid: pemanggil.uid,
+          });
+
+    if (!berhak) {
+      res.status(403).json({ pesan: 'Hanya Asprak/operator sesi yang berhak.' });
       return;
     }
 

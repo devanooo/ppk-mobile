@@ -59,7 +59,13 @@ function rencanaNotifikasiTagihan({ tipe, tagihan = {}, kelas = {}, sesi = {} } 
  * pembuatan tagihan) atau praktikan pemilik tagihan. Notifikasi pembayaran hanya
  * untuk praktikan pemilik tagihan: status pembayaran adalah urusan dia.
  */
-function bolehPicuNotifikasi({ tipe, tagihan = {}, sesi = {}, uid } = {}) {
+function bolehPicuNotifikasi({
+  tipe,
+  tagihan = {},
+  sesi = {},
+  asprakAktif = [],
+  uid,
+} = {}) {
   if (!terisi(uid)) return false;
   if (!terisi(tagihan.praktikanId)) return false;
 
@@ -68,7 +74,9 @@ function bolehPicuNotifikasi({ tipe, tagihan = {}, sesi = {}, uid } = {}) {
   // Jalur Asprak hanya untuk tagihan baru.
   if (tipe !== 'tagihan-baru') return false;
 
-  return terisi(sesi.asistenId) && uid === sesi.asistenId;
+  if (terisi(sesi.asistenId) && uid === sesi.asistenId) return true;
+
+  return Array.isArray(asprakAktif) && asprakAktif.includes(uid);
 }
 
 module.exports = { TIPE_TAGIHAN, bolehPicuNotifikasi, rencanaNotifikasiTagihan };

@@ -14,6 +14,7 @@
 
 const { admin, db, pemanggilDari } = require('../lib/admin');
 const { analisisIzin } = require('../lib/ai');
+const { apakahAsprakSesi } = require('../lib/penugasan');
 
 const KOLEKSI_SESI = 'sesi';
 
@@ -53,7 +54,14 @@ async function tangani(req, res) {
   }
 
   const sesi = sesiDokumen.data();
-  const boleh = pemanggil.uid === praktikanId || pemanggil.uid === sesi.asistenId;
+  const boleh =
+    pemanggil.uid === praktikanId ||
+    (await apakahAsprakSesi({
+      db,
+      kelasId: sesi.kelasId,
+      sesi,
+      uid: pemanggil.uid,
+    }));
 
   if (!boleh) {
     res.status(403).json({ pesan: 'Tidak berhak menganalisis izin ini.' });
