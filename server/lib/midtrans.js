@@ -9,6 +9,30 @@
 
 const crypto = require('crypto');
 
+/**
+ * Midtrans menolak `item_details[].id` dan `.name` lebih dari 50 karakter
+ * dengan galat "Item is too long", lalu total item tidak lagi sama dengan
+ * `gross_amount`. Id tagihan memuat sesiId + uid sehingga bisa melewati batas
+ * (contoh: `denda_seed_sesi_003_02_<uid 28 char>` = 51 karakter), jadi id item
+ * dipakai tetap dan pendek — nilainya hanya label di dashboard Midtrans.
+ */
+const BATAS_ITEM_MIDTRANS = 50;
+const ID_ITEM_DENDA = 'denda';
+const NAMA_ITEM_DENDA = 'Denda keterlambatan praktikum';
+
+function susunItemDenda(nominal) {
+  const harga = Math.round(Number(nominal));
+
+  return [
+    {
+      id: ID_ITEM_DENDA.slice(0, BATAS_ITEM_MIDTRANS),
+      price: harga,
+      quantity: 1,
+      name: NAMA_ITEM_DENDA.slice(0, BATAS_ITEM_MIDTRANS),
+    },
+  ];
+}
+
 // Lunas. `capture` hanya lunas bila fraud check lolos.
 const STATUS_LUNAS = new Set(['settlement']);
 const STATUS_GAGAL = new Set(['deny', 'cancel', 'expire', 'failure']);
@@ -71,4 +95,4 @@ function aksiUntukTagihan({ statusTagihan, statusBayar }) {
   return { ubahTagihan: false };
 }
 
-module.exports = { aksiUntukTagihan, petakanStatus, signatureSah };
+module.exports = { aksiUntukTagihan, petakanStatus, signatureSah, susunItemDenda };

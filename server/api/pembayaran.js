@@ -12,6 +12,7 @@
 const snap = require('midtrans-client');
 
 const { db, pemanggilDari } = require('../lib/admin');
+const { susunItemDenda } = require('../lib/midtrans');
 
 function klienSnap() {
   const serverKey = process.env.MIDTRANS_SERVER_KEY;
@@ -88,14 +89,7 @@ async function tangani(req, res) {
       order_id: orderId,
       gross_amount: Math.round(tagihan.nominal),
     },
-    item_details: [
-      {
-        id: tagihanId,
-        price: Math.round(tagihan.nominal),
-        quantity: 1,
-        name: 'Denda keterlambatan praktikum',
-      },
-    ],
+    item_details: susunItemDenda(tagihan.nominal),
     customer_details: {
       first_name: String(pengguna.nama || 'Praktikan').slice(0, 50),
       email: pemanggil.email || undefined,
