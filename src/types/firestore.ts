@@ -1,5 +1,5 @@
 
-import type { Timestamp } from 'firebase/firestore';
+import type { GeoPoint, Timestamp } from 'firebase/firestore';
 
 export type PeranFirestore = 'praktikan' | 'asprak' | 'aslab';
 
@@ -26,6 +26,7 @@ export interface UserFirestore {
   nama: string;
   nomorInduk: string;
   peran: PeranFirestore;
+  mataKuliahId?: string;
   dibuatPada: Timestamp;
 }
 
@@ -36,6 +37,9 @@ export interface UserFirestore {
 export interface KelasFirestore {
   nama: string;
   lab: string;
+  labId?: string;
+  mataKuliahId?: string;
+  aslabId?: string;
   asistenId: string;
   pesertaIds: string[];
   dibuatPada: Timestamp;
@@ -142,4 +146,67 @@ export interface PembayaranFirestore {
   midtransTransactionId?: string;
   dibuatPada: Timestamp;
   diverifikasiPada?: Timestamp;
+}
+
+// =========================================================
+// MATA KULIAH
+// Collection: mataKuliah/{mataKuliahId}
+
+export interface MataKuliahFirestore {
+  kode: string | null;
+  nama: string;
+  aslabId: string;
+  diperbaruiPada: Timestamp;
+}
+
+// =========================================================
+// RELASI MATA KULIAH -> LABS
+// Subcollection: mataKuliah/{mataKuliahId}/labs/{labId}
+
+export interface MataKuliahLabFirestore {
+  labId: string;
+  namaLab: string;
+  mataKuliahId: string;
+}
+
+// =========================================================
+// LABS (KONFIGURASI RUANG FISIK)
+// Collection: labs/{labId}
+
+export type CakupanLokasiPresensiFirestore =
+  | 'dalam-radius'
+  | 'bebas-lokasi';
+
+export interface LabKonfigurasiFirestore {
+  code?: string;
+  name: string;
+  building?: string;
+  floor?: string | number;
+  location?: GeoPoint;
+  plusCode?: string;
+  radiusMeters?: number;
+  cakupanLokasiPresensi?: CakupanLokasiPresensiFirestore;
+  batasKeterlambatanMenit?: number;
+  jamMinimalBukaSesi?: string;
+  jamMaksimalBukaSesi?: string;
+  isActive?: boolean;
+  roomCenterVerified?: boolean;
+  diperbaruiPada?: Timestamp;
+}
+
+// =========================================================
+// PENUGASAN ASPRAK
+// Subcollection: kelas/{kelasId}/penugasanAsprak/{asprakUid}
+
+export type StatusPenugasanAsprakFirestore = 'aktif' | 'nonaktif';
+
+export interface PenugasanAsprakFirestore {
+  asprakId: string;
+  uid: string;
+  kelasId: string;
+  status: StatusPenugasanAsprakFirestore;
+  urutan: 1 | 2;
+  dibuatPada: Timestamp;
+  diperbaruiPada?: Timestamp;
+  dinonaktifkanPada?: Timestamp;
 }
