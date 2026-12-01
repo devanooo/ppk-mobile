@@ -19,7 +19,11 @@ import {
   type Timestamp,
 } from 'firebase/firestore';
 
-import { kelasConverter, mataKuliahConverter } from '@/lib/konversi';
+import {
+  kelasConverter,
+  mataKuliahConverter,
+  userConverter,
+} from '@/lib/konversi';
 import type { Laboratorium } from '@/lib/laboratorium';
 import {
   validasiWaktuSesi,
@@ -28,8 +32,10 @@ import {
 } from '@/lib/sesi';
 import {
   buatNamaKelasMatkul,
+  validasiNim,
   type BarisReviewBulk,
   type PayloadBulkKelas,
+  type PayloadBulkPraktikan,
 } from '@/lib/validasi';
 import type { KelasFirestore } from '@/types/firestore';
 import { pesanDariGalat } from './izin-aturan';
@@ -945,6 +951,323 @@ export async function hapusSesiAslab({
         };
       }
     }
+    return { ok: false, pesan: pesanGalatKelas(galat) };
+  }
+}
+
+// =========================================================
+// DISTRIBUSI PRAKTIKAN OLEH ASLAB (TAHAP 4 / DHR-04)
+// =========================================================
+
+export type ProfilAnggotaKelas = {
+  uid: string;
+  nama: string;
+  nomorInduk: string;
+};
+
+/** Mencari profil akun praktikan berdasarkan NIM tepat 14 digit. */
+export async function cariPraktikanByNim(
+  db: Firestore,
+  nim: string,
+): Promise<HasilMuat<ProfilAnggotaKelas>> {
+  const nimTrim = nim.trim();
+  const cekNim = validasiNim(nimTrim);
+  if (!cekNim.ok) {
+    return { ok: false, pesan: cekNim.pesan };
+  }
+
+  try {
+    const snapNim = await getDoc(doc(db, 'nomorInduk', nimTrim));
+    if (!snapNim.exists()) {
+      return { ok: false, pesan: `NIM ${nimTrim} belum terdaftar` };
+    }
+
+    const uid = String(snapNim.data()?.uid ?? '').trim();
+    if (!uid) {
+      return { ok: false, pesan: `Data indeks NIM ${nimTrim} tidak valid` };
+    }
+
+    const snapUser = await getDoc(
+      doc(db, 'users', uid).withConverter(userConverter),
+    );
+    if (!snapUser.exists()) {
+      return {
+        ok: false,
+        pesan: `Profil pengguna untuk NIM ${nimTrim} tidak ditemukan`,
+      };
+    }
+
+    const user = snapUser.data();
+    if (user.peran !== 'praktikan') {
+      return { ok: false, pesan: `NIM ${nimTrim} bukan akun praktikan` };
+    }
+
+    return {
+      ok: true,
+      data: {
+        uid,
+        nama: user.nama,
+        nomorInduk: user.nomorInduk,
+      },
+    };
+  } catch (galat) {
+    return { ok: false, pesan: pesanGalatKelas(galat) };
+  }
+}
+
+/** Mengambil profil lengkap untuk daftar UID peserta dalam satu kelas. */
+export async function ambilProfilPesertaKelas(
+  db: Firestore,
+  pesertaIds: string[],
+): Promise<HasilMuat<ProfilAnggotaKelas[]>> {
+  const uidUnik = Array.from(
+    new Set(pesertaIds.map((id) => id.trim()).filter(Boolean)),
+  );
+
+  if (uidUnik.length === 0) {
+    return { ok: true, data: [] };
+  }
+
+  try {
+    const daftar = await Promise.all(
+      uidUnik.map(async (uid) => {
+        const snap = await getDoc(
+          doc(db, 'users', uid).withConverter(userConverter),
+        );
+        if (!snap.exists()) {
+          return {
+            uid,
+            nama: `Praktikan (${uid.slice(0, 6)})`,
+            nomorInduk: '-',
+          };
+        }
+        const data = snap.data();
+        return {
+          uid,
+          nama: data.nama,
+          nomorInduk: data.nomorInduk,
+        };
+      }),
+    );
+
+    daftar.sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
+    return { ok: true, data: daftar };
+  } catch (galat) {
+    return { ok: false, pesan: pesanGalatKelas(galat) };
+  }
+}
+
+/** Menambahkan satu praktikan ke kelas berdasarkan NIM 14 digit. */
+export async function tambahPesertaByNim({
+  db,
+  kelasId,
+  nim,
+}: {
+  db: Firestore;
+  kelasId: string;
+  nim: string;
+}): Promise<HasilAksi> {
+  if (!kelasId.trim()) {
+    return { ok: false, pesan: 'Kelas tujuan belum dipilih' };
+  }
+
+  const hasilCari = await cariPraktikanByNim(db, nim);
+  if (!hasilCari.ok) {
+    return hasilCari;
+  }
+
+  const praktikan = hasilCari.data;
+
+  try {
+    await runTransaction(db, async (transaksi) => {
+      const refKelas = doc(db, 'kelas', kelasId).withConverter(kelasConverter);
+      const snapKelas = await transaksi.get(refKelas);
+
+      if (!snapKelas.exists()) {
+        throw new Error('KELAS_TIDAK_DITEMUKAN');
+      }
+
+      const pesertaSaatIni = snapKelas.data().pesertaIds ?? [];
+      if (pesertaSaatIni.includes(praktikan.uid)) {
+        throw new Error('SUDAH_TERDAFTAR');
+      }
+
+      transaksi.update(refKelas, {
+        pesertaIds: arrayUnion(praktikan.uid),
+      });
+    });
+
+    return {
+      ok: true,
+      pesan: `${praktikan.nama} (${praktikan.nomorInduk}) ditambahkan ke kelas`,
+    };
+  } catch (galat) {
+    if (galat instanceof Error) {
+      if (galat.message === 'KELAS_TIDAK_DITEMUKAN') {
+        return { ok: false, pesan: 'Kelas tidak ditemukan' };
+      }
+      if (galat.message === 'SUDAH_TERDAFTAR') {
+        return {
+          ok: false,
+          pesan: `${praktikan.nama} (${praktikan.nomorInduk}) sudah terdaftar di kelas ini`,
+        };
+      }
+    }
+    return { ok: false, pesan: pesanGalatKelas(galat) };
+  }
+}
+
+/** Menghapus satu praktikan dari daftar peserta kelas. */
+export async function hapusPesertaKelasAslab({
+  db,
+  kelasId,
+  praktikanUid,
+}: {
+  db: Firestore;
+  kelasId: string;
+  praktikanUid: string;
+}): Promise<HasilAksi> {
+  if (!kelasId.trim() || !praktikanUid.trim()) {
+    return { ok: false, pesan: 'Data kelas atau praktikan tidak valid' };
+  }
+
+  try {
+    await updateDoc(doc(db, 'kelas', kelasId), {
+      pesertaIds: arrayRemove(praktikanUid),
+    });
+
+    return { ok: true, pesan: 'Praktikan berhasil dihapus dari kelas' };
+  } catch (galat) {
+    return { ok: false, pesan: pesanGalatKelas(galat) };
+  }
+}
+
+/** Menambahkan banyak praktikan ke kelas tujuan dari hasil review CSV secara batch. */
+export async function tambahPesertaMassalByNim({
+  db,
+  barisDiterima,
+  daftarKelas,
+}: {
+  db: Firestore;
+  barisDiterima: BarisReviewBulk<PayloadBulkPraktikan>[];
+  daftarKelas: Pick<KelasAslab, 'id' | 'nama' | 'pesertaIds'>[];
+}): Promise<HasilAksi> {
+  const kandidat = barisDiterima.filter((item) => item.status === 'diterima');
+  if (kandidat.length === 0) {
+    return {
+      ok: false,
+      pesan: 'Tidak ada baris berstatus diterima untuk disimpan',
+    };
+  }
+
+  const kelasByNama = new Map(
+    daftarKelas.map((item) => [item.nama.trim().toLowerCase(), item]),
+  );
+
+  const nimKeNomorBaris = new Map<string, number>();
+  const targetPerBaris: {
+    nomorBaris: number;
+    nim: string;
+    kelas: Pick<KelasAslab, 'id' | 'nama' | 'pesertaIds'>;
+  }[] = [];
+
+  for (const baris of kandidat) {
+    const namaKelasKunci = baris.data.namaKelas.trim().toLowerCase();
+    const kelasCocok = kelasByNama.get(namaKelasKunci);
+    if (!kelasCocok) {
+      return {
+        ok: false,
+        pesan: `Baris #${baris.nomorBaris}: kelas "${baris.data.namaKelas}" tidak ditemukan`,
+      };
+    }
+
+    const nimTrim = baris.data.nim.trim();
+    const cekNim = validasiNim(nimTrim);
+    if (!cekNim.ok) {
+      return {
+        ok: false,
+        pesan: `Baris #${baris.nomorBaris}: ${cekNim.pesan}`,
+      };
+    }
+
+    if (!nimKeNomorBaris.has(nimTrim)) {
+      nimKeNomorBaris.set(nimTrim, baris.nomorBaris);
+    }
+
+    targetPerBaris.push({
+      nomorBaris: baris.nomorBaris,
+      nim: nimTrim,
+      kelas: kelasCocok,
+    });
+  }
+
+  try {
+    const hasilLookup = await Promise.all(
+      Array.from(nimKeNomorBaris.entries()).map(async ([nim, nomorBaris]) => ({
+        nim,
+        nomorBaris,
+        hasil: await cariPraktikanByNim(db, nim),
+      })),
+    );
+
+    const nimKeUid = new Map<string, string>();
+    for (const item of hasilLookup) {
+      if (!item.hasil.ok) {
+        return {
+          ok: false,
+          pesan: `Baris #${item.nomorBaris}: ${item.hasil.pesan}`,
+        };
+      }
+      nimKeUid.set(item.nim, item.hasil.data.uid);
+    }
+
+    const tambahanPerKelas = new Map<string, Set<string>>();
+    for (const baris of targetPerBaris) {
+      const uid = nimKeUid.get(baris.nim);
+      if (!uid) continue;
+
+      if (baris.kelas.pesertaIds.includes(uid)) {
+        continue;
+      }
+
+      const setKelas = tambahanPerKelas.get(baris.kelas.id) ?? new Set<string>();
+      setKelas.add(uid);
+      tambahanPerKelas.set(baris.kelas.id, setKelas);
+    }
+
+    let totalDitambahkan = 0;
+    const daftarUpdate: { kelasId: string; uids: string[] }[] = [];
+    for (const [kelasId, setUid] of tambahanPerKelas.entries()) {
+      if (setUid.size > 0) {
+        totalDitambahkan += setUid.size;
+        daftarUpdate.push({ kelasId, uids: Array.from(setUid) });
+      }
+    }
+
+    if (totalDitambahkan === 0) {
+      return {
+        ok: false,
+        pesan: 'Semua praktikan pada CSV sudah terdaftar di kelas tujuan',
+      };
+    }
+
+    const UKURAN_BATCH = 400;
+    for (let i = 0; i < daftarUpdate.length; i += UKURAN_BATCH) {
+      const batch = writeBatch(db);
+      const potongan = daftarUpdate.slice(i, i + UKURAN_BATCH);
+      for (const item of potongan) {
+        batch.update(doc(db, 'kelas', item.kelasId), {
+          pesertaIds: arrayUnion(...item.uids),
+        });
+      }
+      await batch.commit();
+    }
+
+    return {
+      ok: true,
+      pesan: `${totalDitambahkan} praktikan berhasil ditambahkan ke kelas`,
+    };
+  } catch (galat) {
     return { ok: false, pesan: pesanGalatKelas(galat) };
   }
 }

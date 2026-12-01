@@ -152,7 +152,6 @@ export type PayloadBulkKelas = {
 export type PayloadBulkPraktikan = {
   nim: string;
   namaKelas: string;
-  namaPraktikan: string;
 };
 
 export type PayloadBulkAsprak = {
@@ -201,15 +200,15 @@ export const TEMPLATE_CSV: Record<
     namaFile: 'template-bulk-praktikan-kelas.csv',
     judul: 'Template Praktikan ke Lab (Kelas)',
     isi: [
-      'nim,nama_kelas,nama_praktikan',
-      '24060123120001,Dasar Pemrograman - Kelas A,Raka Pratama',
-      '24060123120002,Dasar Pemrograman - Kelas B,Sinta Dewi',
+      'nim,nama_kelas',
+      '24060123120001,Dasar Pemrograman - Kelas A',
+      '24060123120002,Dasar Pemrograman - Kelas B',
     ].join('\n'),
     contohBermasalah: [
-      'nim,nama_kelas,nama_praktikan',
-      '24060123120001,Dasar Pemrograman - Kelas A,Raka Pratama',
-      '2406012312,Dasar Pemrograman - Kelas A,NIM Kurang',
-      '24060123120009,Kelas Tidak Ada,Tanpa Kelas',
+      'nim,nama_kelas',
+      '24060123120001,Dasar Pemrograman - Kelas A',
+      '2406012312,Dasar Pemrograman - Kelas A',
+      '24060123120009,Kelas Tidak Ada',
     ].join('\n'),
   },
   asprak: {
@@ -447,7 +446,6 @@ export function parseCsvBulkPraktikan(
     const data: PayloadBulkPraktikan = {
       nim: kolom[0] ?? '',
       namaKelas: kolom[1] ?? '',
-      namaPraktikan: kolom[2] ?? '',
     };
     const galat = validasiBarisBulkPraktikan(data, kelasTersedia);
     return {
