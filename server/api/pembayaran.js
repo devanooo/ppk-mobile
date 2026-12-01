@@ -52,7 +52,8 @@ async function tangani(req, res) {
   }
 
   const toko = db();
-  const tagihanDokumen = await toko.collection('tagihan').doc(tagihanId).get();
+  const rujukanTagihan = toko.collection('tagihan').doc(tagihanId);
+  const tagihanDokumen = await rujukanTagihan.get();
 
   if (!tagihanDokumen.exists) {
     res.status(404).json({ pesan: 'Tagihan tidak ditemukan.' });
@@ -101,15 +102,22 @@ async function tangani(req, res) {
     },
   });
 
+  const sekarang = new Date();
+  const laboratoriumId = tagihan.laboratoriumId || tagihan.labId || '';
+
   await toko.collection('pembayaran').doc(orderId).create({
     tagihanId,
-    praktikanId: pemanggil.uid,
-    labId: tagihan.labId || '',
-    nominal: Math.round(tagihan.nominal),
     orderId,
+    praktikanId: pemanggil.uid,
+    laboratoriumId,
+    nominal: Math.round(tagihan.nominal),
     status: 'pending',
-    dibuatPada: new Date(),
-    dibayarPada: null,
+    dibuatPada: sekarang,
+  });
+
+  await rujukanTagihan.update({
+    status: 'pending',
+    diperbaruiPada: sekarang,
   });
 
   res.status(201).json({

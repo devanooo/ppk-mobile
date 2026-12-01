@@ -1,4 +1,4 @@
-// Pemeriksaan otomatis penyusunan dokumen tagihan (DVN-04, DVN-18).
+// Pemeriksaan otomatis penyusunan dokumen tagihan (DVN-04, DVN-05, DVN-18).
 //
 // Jalankan: node server/tagihan.assert.mjs
 //
@@ -24,6 +24,7 @@ function pastikan(kondisi, pesan) {
 
 const sumber = {
   praktikanId: 'uid-1',
+  presensiId: 'uid-1',
   sesiId: 'sesi-1',
   sesi: { kelasId: 'kelas-1', labId: 'LAB_C' },
   kelas: { labId: 'LAB_B', mataKuliahId: 'MK-1' },
@@ -34,9 +35,10 @@ const sumber = {
 // --- DVN-04: relasi wajib terisi, tidak boleh diisi string kosong ---
 const lengkap = {
   praktikanId: 'uid-1',
+  presensiId: 'uid-1',
   sesiId: 'sesi-1',
   kelasId: 'kelas-1',
-  labId: 'LAB_C',
+  laboratoriumId: 'LAB_C',
   mataKuliahId: 'MK-1',
 };
 
@@ -45,9 +47,10 @@ pastikan(hasil.ok, 'relasi lengkap harus diterima');
 
 for (const kunci of [
   'praktikanId',
+  'presensiId',
   'sesiId',
   'kelasId',
-  'labId',
+  'laboratoriumId',
   'mataKuliahId',
 ]) {
   const kurang = validasiRelasiTagihan({ ...lengkap, [kunci]: '' });
@@ -58,27 +61,41 @@ for (const kunci of [
   );
 }
 
-pastikan(!validasiRelasiTagihan({ ...lengkap, labId: '   ' }).ok, 'spasi ditolak');
+pastikan(
+  !validasiRelasiTagihan({ ...lengkap, laboratoriumId: '   ' }).ok,
+  'spasi ditolak',
+);
 pastikan(!validasiRelasiTagihan({ ...lengkap, mataKuliahId: null }).ok, 'null ditolak');
 pastikan(!validasiRelasiTagihan({ ...lengkap, kelasId: 123 }).ok, 'angka ditolak');
 pastikan(!validasiRelasiTagihan({}).ok, 'badan kosong ditolak');
 pastikan(!validasiRelasiTagihan(undefined).ok, 'undefined ditolak');
 
-// --- DVN-04: tagihan lengkap disusun dari sesi dan kelas ---
+// --- DVN-04 & DVN-05: tagihan lengkap disusun sesuai kontrak TagihanFirestore ---
 hasil = susunTagihan(sumber);
 pastikan(hasil.ok, 'tagihan lengkap harus bisa disusun');
-pastikan(hasil.tagihan.labId === 'LAB_C', 'labId diambil dari sesi lebih dulu');
+pastikan(hasil.tagihan.presensiId === 'uid-1', 'presensiId terisi');
+pastikan(
+  hasil.tagihan.laboratoriumId === 'LAB_C',
+  'laboratoriumId diambil dari sesi lebih dulu',
+);
 pastikan(hasil.tagihan.mataKuliahId === 'MK-1', 'mataKuliahId dari kelas');
 pastikan(hasil.tagihan.kelasId === 'kelas-1', 'kelasId dari sesi');
 pastikan(hasil.tagihan.nominal === 10000, 'nominal dari perhitungan denda');
+pastikan(
+  hasil.tagihan.alasan === 'Terlambat lebih dari 15 menit',
+  'alasan bawaan terisi',
+);
 pastikan(hasil.tagihan.status === 'belum-dibayar', 'status awal belum dibayar');
 
-// Sesi tanpa labId memakai lab kelas, bukan string kosong.
+// Sesi tanpa labId memakai laboratoriumId/labId kelas, bukan string kosong.
 hasil = susunTagihan({
   ...sumber,
   sesi: { kelasId: 'kelas-1' },
 });
-pastikan(hasil.ok && hasil.tagihan.labId === 'LAB_B', 'labId jatuh ke kelas');
+pastikan(
+  hasil.ok && hasil.tagihan.laboratoriumId === 'LAB_B',
+  'laboratoriumId jatuh ke kelas',
+);
 
 // Kelas tanpa mata kuliah = relasi tidak lengkap, harus ditolak.
 hasil = susunTagihan({ ...sumber, kelas: { labId: 'LAB_B' } });
@@ -88,14 +105,14 @@ pastikan(
   'pesan mata kuliah kosong',
 );
 
-// Tanpa lab sama sekali = ditolak, bukan disimpan dengan labId kosong.
+// Tanpa lab sama sekali = ditolak, bukan disimpan dengan laboratoriumId kosong.
 hasil = susunTagihan({
   ...sumber,
   sesi: { kelasId: 'kelas-1' },
   kelas: { mataKuliahId: 'MK-1' },
 });
 pastikan(!hasil.ok, 'tanpa lab harus ditolak');
-pastikan(hasil.pesan === PESAN_TAGIHAN_SERVER.labId, 'pesan lab kosong');
+pastikan(hasil.pesan === PESAN_TAGIHAN_SERVER.laboratoriumId, 'pesan lab kosong');
 
 // --- DVN-18: izin disetujui membebaskan denda (BR-S4-16) ---
 hasil = susunTagihan({ ...sumber, izinDisetujui: true });
@@ -106,7 +123,6 @@ pastikan(typeof hasil.pesan === 'string' && hasil.pesan.length > 0, 'ada pesan')
 hasil = susunTagihan({ ...sumber, statusKehadiran: 'excused-absence' });
 pastikan(!hasil.ok, 'excused-absence tidak boleh menghasilkan tagihan');
 
-//
 // Status `terlambat` TIDAK bebas denda; hanya yang dibebaskan aturan.
 hasil = susunTagihan({ ...sumber, statusKehadiran: 'terlambat' });
 pastikan(hasil.ok, 'status terlambat tetap ditagih');
