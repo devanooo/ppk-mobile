@@ -3,8 +3,7 @@
 **Version:** 1.1  
 **Sprint:** Sprint 4  
 **Status:** Agreed — Pending Implementation  
-**Project Manager:** Anggi  
-**Technical Reviewer:** Dehar  
+**Project Manager:** Anggi    
 **Database:** Firebase Cloud Firestore
 
 ---
@@ -291,14 +290,38 @@ Contoh tersebut merupakan sesi pengganti. Lokasi utama kelas tetap tersimpan pad
 
 ## 4.7 Presensi dan Izin
 
-Struktur presensi dan izin lama dipertahankan sampai field aktual diperiksa.
+Struktur presensi dan izin lama dipertahankan. Penambahan field pada bagian ini hanya mencakup hasil analisis AI yang dikelola oleh backend Vercel.
 
 Jika menggunakan subcollection, path yang direkomendasikan:
 
 - `sesi/{sesiId}/presensi/{presensiId}`
 - `sesi/{sesiId}/izin/{izinId}`
 
-Jangan memindahkan atau menghapus data historis sebelum struktur aktual diverifikasi.
+### Field analisis AI pada dokumen izin
+
+| Field | Type | Keterangan |
+|---|---|---|
+| `klasifikasiStatus` | String | Status pemrosesan analisis AI. Nilai `gagal` digunakan ketika layanan AI gagal memproses permintaan. |
+| `hasilAnalisisAi` | Map/Object | Hasil analisis sentimen yang dikembalikan oleh layanan AI. |
+
+Struktur `hasilAnalisisAi`:
+
+| Subfield | Type | Keterangan |
+|---|---|---|
+| `label` | String | Label hasil analisis |
+| `skor` | Number (opsional) | Skor analisis jika tersedia |
+| `ringkasan` | String (opsional) | Ringkasan hasil analisis jika tersedia |
+| `model` | String (opsional) | Identitas model AI yang digunakan jika tersedia |
+| `dianalisisPada` | Timestamp | Waktu analisis dilakukan |
+
+Aturan integrasi AI:
+
+1. Analisis sentimen dilakukan melalui backend Vercel pada endpoint `POST /api/ai`.
+2. Backend membaca alasan dari dokumen izin yang telah tersimpan di Firestore; aplikasi klien tidak mengirim ulang teks alasan sebagai sumber data analisis.
+3. `hasilAnalisisAi` dan status pemrosesannya ditulis oleh backend, bukan langsung oleh aplikasi React Native.
+4. Kegagalan layanan AI tidak membatalkan pengajuan izin. Status pemrosesan dicatat sebagai `gagal`.
+5. Hasil analisis AI hanya menjadi informasi pendukung bagi Asprak dan tidak menentukan keputusan izin secara otomatis.
+6. Struktur presensi, field izin lainnya, dan data historis tetap dipertahankan. Jangan memindahkan atau menghapus data historis.
 
 ## 4.8 `tagihan`
 
@@ -312,8 +335,15 @@ Collection untuk menyimpan tagihan denda.
 | `labId` | String | Identitas lokasi saat kejadian |
 | `mataKuliahId` | String | Referensi mata kuliah |
 | `nominal` | Number | Nominal denda |
+| `alasan`	| String	|Alasan pengenaan denda |
 | `status` | String | Status tagihan |
 | `dibuatPada` | Timestamp | Waktu pembuatan |
+
+Contoh data:
+{
+  "nominal": 10000,
+  "alasan": "Terlambat lebih dari 15 menit"
+}
 
 Aturan:
 - Satu kejadian keterlambatan tidak boleh menghasilkan tagihan ganda.
@@ -431,7 +461,7 @@ Detail prosedur migrasi terdapat pada `docs/database/firestore-migration.md`.
 | Detail field mata kuliah | Perlu pemeriksaan kode |
 | Detail field penugasan | Perlu validasi implementasi |
 | Struktur presensi dan izin lama | Perlu pemeriksaan kode |
-| Kontrak data AI | Menunggu spesifikasi pengajar |
+| Kontrak data AI | Struktur hasil analisis dan integrasi `POST /api/ai` didokumentasikan pada bagian 4.7; detail tambahan mengikuti implementasi API pengajar |
 | Backend Midtrans | Menunggu keputusan |
 | Composite indexes | Berdasarkan query aktual |
 
