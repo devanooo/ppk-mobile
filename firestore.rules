@@ -592,6 +592,24 @@ service cloud.firestore {
       }
     }
 
-    // Denda dan pembayaran tetap tertutup oleh default-deny.
+    // -----------------------------------------------------------------------
+    // Tagihan dan pembayaran denda
+    // Praktikan hanya boleh membaca tagihan/pembayaran miliknya sendiri.
+    // Penulisan dilakukan eksklusif oleh backend Vercel melalui Admin SDK.
+    // -----------------------------------------------------------------------
+
+    match /tagihan/{tagihanId} {
+      allow get, list: if praktikan()
+        && resource.data.praktikanId == request.auth.uid;
+
+      allow create, update, delete: if false;
+    }
+
+    match /pembayaran/{pembayaranId} {
+      allow get, list: if praktikan()
+        && resource.data.praktikanId == request.auth.uid;
+
+      allow create, update, delete: if false;
+    }
   }
 }
