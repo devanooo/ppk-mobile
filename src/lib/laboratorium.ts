@@ -3,9 +3,12 @@ import {
   collection,
   doc,
   getDoc,
+  getDocs,
   onSnapshot,
+  query,
   serverTimestamp,
   updateDoc,
+  where,
   writeBatch,
   type DocumentData,
   type Firestore,
@@ -13,13 +16,35 @@ import {
 } from 'firebase/firestore';
 
 import { KONFIGURASI_DENDA_BAWAAN } from '@/lib/denda';
-import { mataKuliahLabConverter } from '@/lib/konversi';
 import {
+  mataKuliahLabConverter,
+  sesiConverter,
+  userConverter,
+} from '@/lib/konversi';
+import {
+  OPSI_RENTANG_WAKTU,
+  adalahHariSama,
+  apakahDalamRentangWaktu,
+  formatLabelRentangPatokan,
+  geserTanggalPatokan,
+  hitungPraktikanUnik,
   validasiBilanganBulatRentang,
   validasiJamSesi,
   validasiKoordinat,
   type HasilValidasi,
+  type RentangFilterWaktu,
 } from '@/lib/validasi';
+import type { StatusSesi } from '@/types';
+
+export {
+  OPSI_RENTANG_WAKTU,
+  adalahHariSama,
+  apakahDalamRentangWaktu,
+  formatLabelRentangPatokan,
+  geserTanggalPatokan,
+  hitungPraktikanUnik,
+  type RentangFilterWaktu,
+};
 
 export const KOLEKSI_LABS = 'labs';
 
@@ -629,4 +654,159 @@ export async function ubahStatusLaboratorium(
       pesan: pesanGalatLab(error),
     };
   }
+}
+
+export type SesiMonitoringAslab = {
+  id: string;
+  kelasId: string;
+  kelasNama: string;
+  labId: string;
+  labNama: string;
+  asistenId: string;
+  asprakNama: string;
+  hari: string;
+  tanggal: string;
+  jamMulai: string;
+  jamSelesai: string;
+  status: StatusSesi;
+  jumlahPeserta: number;
+  jumlahHadir: number;
+};
+
+export type HasilMuatMonitoring<T> =
+  | { ok: true; data: T }
+  | { ok: false; pesan: string };
+
+/**
+ * Mendengarkan seluruh sesi dari daftar kelas milik Aslab secara real-time,
+ * termasuk nama Asprak dan jumlah presensi hadir (tidak termasuk excused-absence).
+ */
+export function dengarkanSesiKelasAslab(
+  db: Firestore,
+  daftarKelas: {
+    id: string;
+    nama: string;
+    lab: string;
+    labId: string;
+    pesertaIds: string[];
+  }[],
+  onData: (hasil: HasilMuatMonitoring<SesiMonitoringAslab[]>) => void,
+): Unsubscribe {
+  if (daftarKelas.length === 0) {
+    onData({ ok: true, data: [] });
+    return () => {};
+  }
+
+  let aktif = true;
+  const asprakNamaCache = new Map<string, string>();
+  const sesiByKelas = new Map<string, SesiMonitoringAslab[]>();
+
+  async function ambilNamaAsprak(uid: string): Promise<string> {
+    const bersih = uid.trim();
+    if (!bersih) return 'Belum ditugaskan';
+    const tersimpan = asprakNamaCache.get(bersih);
+    if (tersimpan) return tersimpan;
+
+    try {
+      const snap = await getDoc(
+        doc(db, 'users', bersih).withConverter(userConverter),
+      );
+      const nama = snap.exists()
+        ? snap.data().nama
+        : `Asprak (${bersih.slice(0, 6)})`;
+      asprakNamaCache.set(bersih, nama);
+      return nama;
+    } catch {
+      return `Asprak (${bersih.slice(0, 6)})`;
+    }
+  }
+
+  async function hitungHadirSesi(sesiId: string): Promise<number> {
+    try {
+      const snap = await getDocs(collection(db, 'sesi', sesiId, 'presensi'));
+      let hadir = 0;
+      for (const dok of snap.docs) {
+        if (dok.data().statusKehadiran !== 'excused-absence') {
+          hadir += 1;
+        }
+      }
+      return hadir;
+    } catch {
+      return 0;
+    }
+  }
+
+  function kirimGabungan() {
+    if (!aktif) return;
+    const gabungan = Array.from(sesiByKelas.values())
+      .flat()
+      .sort((a, b) => {
+        const cmpTanggal = a.tanggal.localeCompare(b.tanggal);
+        if (cmpTanggal !== 0) return cmpTanggal;
+        return a.jamMulai.localeCompare(b.jamMulai);
+      });
+    onData({ ok: true, data: gabungan });
+  }
+
+  const daftarBerhenti = daftarKelas.map((kelas) => {
+    const rujukan = query(
+      collection(db, 'sesi').withConverter(sesiConverter),
+      where('kelasId', '==', kelas.id),
+    );
+
+    return onSnapshot(
+      rujukan,
+      (snapshot) => {
+        void (async () => {
+          try {
+            const baris = await Promise.all(
+              snapshot.docs.map(async (dok) => {
+                const data = dok.data();
+                const [asprakNama, jumlahHadir] = await Promise.all([
+                  ambilNamaAsprak(data.asistenId),
+                  hitungHadirSesi(dok.id),
+                ]);
+
+                return {
+                  id: dok.id,
+                  kelasId: data.kelasId,
+                  kelasNama: kelas.nama,
+                  labId: data.labId || kelas.labId,
+                  labNama: data.labNama || kelas.lab,
+                  asistenId: data.asistenId,
+                  asprakNama,
+                  hari: data.hari,
+                  tanggal: data.tanggal,
+                  jamMulai: data.jamMulai,
+                  jamSelesai: data.jamSelesai,
+                  status: data.status,
+                  jumlahPeserta: kelas.pesertaIds.length,
+                  jumlahHadir,
+                } satisfies SesiMonitoringAslab;
+              }),
+            );
+
+            sesiByKelas.set(kelas.id, baris);
+            kirimGabungan();
+          } catch (error) {
+            if (aktif) {
+              onData({ ok: false, pesan: pesanGalatLab(error) });
+            }
+          }
+        })();
+      },
+      (error) => {
+        if (aktif) {
+          onData({ ok: false, pesan: pesanGalatLab(error) });
+        }
+      },
+    );
+  });
+
+  return () => {
+    aktif = false;
+    for (const berhenti of daftarBerhenti) {
+      berhenti();
+    }
+  };
 }
