@@ -1,4 +1,6 @@
+
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   AppButton,
@@ -43,80 +45,86 @@ export default function LaboratoryBottomSheet({
   onClose,
   onSelect,
 }: LaboratoryBottomSheetProps) {
+  const insets = useSafeAreaInsets();
+
   return (
     <View
-      className="absolute bottom-three left-three right-three rounded-xl bg-backgroundElement"
-      style={[gayaBayangan, s.sheet]}
+      style={[
+        s.posisiSheet,
+        { bottom: insets.bottom + 76 },
+      ]}
     >
-      {/* Handle bar */}
-      <View className="items-center pb-two pt-twoHalf">
-        <View className="h-one w-five rounded-pill bg-border" />
-      </View>
+      <View style={[gayaBayangan, s.sheet]}>
+        {/* Handle bar */}
+        <View style={s.handleWrap}>
+          <View style={s.handle} />
+        </View>
 
-      <ScrollView
-        className="px-four"
-        contentContainerClassName="pb-four"
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Judul + tombol tutup */}
-        <View style={s.baris}>
-          <View style={{ flex: 1 }}>
-            <Text style={s.namaLab}>{laboratory.name}</Text>
-            <Text style={s.alamatLab}>
-              {laboratory.building}
-              {laboratory.floor !== null
-                ? ` · Lantai ${laboratory.floor}`
-                : ''}
-            </Text>
+        <ScrollView
+          style={s.scroll}
+          contentContainerStyle={s.scrollContent}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Judul + tombol tutup */}
+          <View style={s.baris}>
+            <View style={{ flex: 1 }}>
+              <Text style={s.namaLab}>{laboratory.name}</Text>
+              <Text style={s.alamatLab}>
+                {laboratory.building}
+                {laboratory.floor !== null
+                  ? ` · Lantai ${laboratory.floor}`
+                  : ''}
+              </Text>
+            </View>
+
+            <Pressable
+              accessibilityLabel="Tutup detail laboratorium"
+              accessibilityRole="button"
+              onPress={onClose}
+              style={s.tombolTutup}
+            >
+              <Text style={s.ikonTutup}>×</Text>
+            </Pressable>
           </View>
 
-          <Pressable
-            accessibilityLabel="Tutup detail laboratorium"
-            accessibilityRole="button"
-            onPress={onClose}
-            style={s.tombolTutup}
-          >
-            <Text style={s.ikonTutup}>×</Text>
-          </Pressable>
-        </View>
+          {/* Info jarak */}
+          <View style={s.infoWrap}>
+            <BarisInfo
+              label="Radius laboratorium"
+              nilai={`${laboratory.radiusMeters} meter`}
+            />
+            <BarisInfo
+              label="Jarak Anda"
+              nilai={
+                distance !== null
+                  ? `${Math.round(distance)} meter`
+                  : 'Lokasi tidak tersedia'
+              }
+            />
+          </View>
 
-        {/* Info jarak */}
-        <View style={s.infoWrap}>
-          <BarisInfo
-            label="Radius laboratorium"
-            nilai={`${laboratory.radiusMeters} meter`}
-          />
-          <BarisInfo
-            label="Jarak Anda"
-            nilai={
-              distance !== null
-                ? `${Math.round(distance)} meter`
-                : 'Lokasi tidak tersedia'
-            }
-          />
-        </View>
+          {/* Aktivitas */}
+          <View style={s.sectionAktivitas}>
+            <Text style={s.labelSeksi}>Aktivitas laboratorium</Text>
 
-        {/* Aktivitas */}
-        <View style={s.sectionAktivitas}>
-          <Text style={s.labelSeksi}>Aktivitas laboratorium</Text>
+            <IsiAktivitas
+              aktivitas={aktivitas}
+              labelLab={labelLab}
+              onRetry={onRetryAktivitas}
+              pesanGalat={pesanGalatAktivitas}
+              status={statusAktivitas}
+            />
+          </View>
 
-          <IsiAktivitas
-            aktivitas={aktivitas}
-            labelLab={labelLab}
-            onRetry={onRetryAktivitas}
-            pesanGalat={pesanGalatAktivitas}
-            status={statusAktivitas}
-          />
-        </View>
-
-        {mode === 'select' ? (
-          <AppButton
-            className="mt-four"
-            label="Pilih Lokasi Ini"
-            onPress={() => onSelect?.(laboratory)}
-          />
-        ) : null}
-      </ScrollView>
+          {mode === 'select' ? (
+            <AppButton
+              className="mt-four"
+              label="Pilih Lokasi Ini"
+              onPress={() => onSelect?.(laboratory)}
+            />
+          ) : null}
+        </ScrollView>
+      </View>
     </View>
   );
 }
@@ -220,8 +228,35 @@ function KartuAktivitas({
 }
 
 const s = StyleSheet.create({
+  posisiSheet: {
+    position: 'absolute',
+    left: 12,
+    right: 12,
+    zIndex: 50,
+  },
   sheet: {
     maxHeight: 420,
+    borderRadius: 16,
+    backgroundColor: '#FFFFFF',
+    overflow: 'hidden',
+  },
+  handleWrap: {
+    alignItems: 'center',
+    paddingBottom: 8,
+    paddingTop: 10,
+  },
+  handle: {
+    width: 40,
+    height: 4,
+    borderRadius: 10,
+    backgroundColor: '#CBD5E1',
+  },
+  scroll: {
+    flexShrink: 1,
+  },
+  scrollContent: {
+    paddingHorizontal: 16,
+    paddingBottom: 16,
   },
   baris: {
     flexDirection: 'row',
