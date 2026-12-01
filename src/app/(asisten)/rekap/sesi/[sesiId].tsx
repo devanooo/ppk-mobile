@@ -1,3 +1,4 @@
+
 import { router, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useMemo, useState } from 'react';
@@ -73,6 +74,7 @@ export default function RekapSesiScreen() {
     presensiHasil !== undefined && presensiHasil.sesiId === sesiId
       ? presensiHasil.data
       : undefined;
+
   const galatPresensi =
     galatPresensiHasil !== undefined && galatPresensiHasil.sesiId === sesiId
       ? galatPresensiHasil.pesan
@@ -108,25 +110,49 @@ export default function RekapSesiScreen() {
       ? namaHasil.peta
       : new Map<string, string>();
 
+  const presensiDikecualikanSet = useMemo(
+    () =>
+      new Set(
+        (presensi ?? [])
+          .filter(
+            (item) => item.statusKehadiran === 'excused-absence',
+          )
+          .map((item) => item.praktikanId),
+      ),
+    [presensi],
+  );
+
   const hadirSet = useMemo(
-    () => new Set((presensi ?? []).map((item) => item.praktikanId)),
+    () =>
+      new Set(
+        (presensi ?? [])
+          .filter(
+            (item) => item.statusKehadiran !== 'excused-absence',
+          )
+          .map((item) => item.praktikanId),
+      ),
     [presensi],
   );
 
   const izinSet = useMemo(
     () =>
-      new Set(
-        izin
+      new Set([
+        ...izin
           .filter(
             (item) => item.sesiId === sesiId && item.status === 'disetujui',
           )
           .map((item) => item.praktikanId),
-      ),
-    [izin, sesiId],
+        ...presensiDikecualikanSet,
+      ]),
+    [izin, sesiId, presensiDikecualikanSet],
   );
 
-  const jumlahHadir = pesertaIds.filter((id) => hadirSet.has(id)).length;
   const jumlahIzin = pesertaIds.filter((id) => izinSet.has(id)).length;
+
+  const jumlahHadir = pesertaIds.filter(
+    (id) => hadirSet.has(id) && !izinSet.has(id),
+  ).length;
+
   const jumlahTidakHadir = terpilih
     ? Math.max(pesertaIds.length - jumlahHadir - jumlahIzin, 0)
     : 0;
@@ -263,10 +289,10 @@ export default function RekapSesiScreen() {
                     const hadir = hadirSet.has(praktikanId);
                     const izinDisetujui = izinSet.has(praktikanId);
 
-                    const statusPeserta: StatusPeserta = hadir
-                      ? 'Hadir'
-                      : izinDisetujui
-                        ? 'Izin'
+                    const statusPeserta: StatusPeserta = izinDisetujui
+                      ? 'Izin'
+                      : hadir
+                        ? 'Hadir'
                         : terpilih.status === 'ditutup'
                           ? 'Tidak hadir'
                           : 'Belum tercatat';
@@ -277,7 +303,9 @@ export default function RekapSesiScreen() {
 
                     return (
                       <View key={praktikanId}>
-                        {indeks > 0 ? <View className="h-half bg-border" /> : null}
+                        {indeks > 0 ? (
+                          <View className="h-half bg-border" />
+                        ) : null}
 
                         <View className="flex-row items-start justify-between gap-two py-three">
                           <View className="flex-1">
@@ -286,7 +314,7 @@ export default function RekapSesiScreen() {
                             </Text>
 
                             <Text className="mt-half text-small text-textSecondary">
-                              {hadir && waktu
+                              {statusPeserta === 'Hadir' && waktu
                                 ? `Tercatat pukul ${formatJam(waktu)}`
                                 : statusPeserta === 'Izin'
                                   ? 'Izin disetujui'

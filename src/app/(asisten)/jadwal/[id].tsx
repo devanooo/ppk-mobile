@@ -101,6 +101,14 @@ export default function DetailSesiAsistenScreen() {
     sesiPresensiId !== sesi?.id ||
     statusPresensi === 'memuat';
 
+  const daftarHadir = daftarPresensi.filter(
+    (item) => item.statusKehadiran !== 'excused-absence',
+  );
+
+  const daftarIzin = daftarPresensi.filter(
+    (item) => item.statusKehadiran === 'excused-absence',
+  );
+
   function kembali() {
     if (from === 'rekap') {
       router.replace('/(asisten)/rekap');
@@ -311,21 +319,28 @@ export default function DetailSesiAsistenScreen() {
             </Text>
 
             <Text className="mt-one text-small text-textSecondary">
-              Peserta yang sudah melakukan presensi.
+              Ringkasan kehadiran dan izin praktikan.
             </Text>
 
             <Card className="mt-two">
-              <View className="flex-row items-center justify-between gap-two">
-                <Text className="text-body text-text">
-                  Peserta hadir
-                </Text>
-
-                <Text className="text-subtitle font-semibold text-text">
-                  {presensiSedangDimuat
+              <BarisInfo
+                label="Peserta hadir"
+                nilai={
+                  presensiSedangDimuat
                     ? '-'
-                    : `${daftarPresensi.length} / ${sesi.pesertaIds.length}`}
-                </Text>
-              </View>
+                    : `${daftarHadir.length} / ${sesi.pesertaIds.length}`
+                }
+              />
+
+              <BarisInfo
+                garis
+                label="Peserta izin"
+                nilai={
+                  presensiSedangDimuat
+                    ? '-'
+                    : `${daftarIzin.length}`
+                }
+              />
             </Card>
           </View>
 
@@ -351,15 +366,15 @@ export default function DetailSesiAsistenScreen() {
                   }
                 />
               </Card>
-            ) : daftarPresensi.length === 0 ? (
+            ) : daftarHadir.length === 0 ? (
               <Card>
                 <EmptyState
-                  judul="Belum ada presensi"
+                  judul="Belum ada peserta hadir"
                   deskripsi="Peserta yang sudah melakukan presensi akan muncul di sini."
                 />
               </Card>
             ) : (
-              daftarPresensi.map((item) => (
+              daftarHadir.map((item) => (
                 <Card key={`${sesi.id}-${item.praktikanId}`}>
                   <Text className="text-body font-semibold text-text">
                     {item.nama}
@@ -382,6 +397,39 @@ export default function DetailSesiAsistenScreen() {
               ))
             )}
           </View>
+
+          {daftarIzin.length > 0 && !presensiSedangDimuat ? (
+            <View className="gap-two px-three pt-four">
+              <Text className="text-subtitle font-semibold text-text">
+                Daftar Peserta Izin
+              </Text>
+
+              {daftarIzin.map((item) => (
+                <Card key={`${sesi.id}-${item.praktikanId}-izin`}>
+                  <View className="flex-row items-center justify-between gap-two">
+                    <View className="flex-1">
+                      <Text className="text-body font-semibold text-text">
+                        {item.nama}
+                      </Text>
+
+                      <Text className="mt-one text-small text-textSecondary">
+                        {item.nomorInduk}
+                      </Text>
+                    </View>
+
+                    <StatusBadge
+                      label="Izin"
+                      tone="neutral"
+                    />
+                  </View>
+
+                  <Text className="mt-two text-small text-textSecondary">
+                    Izin disetujui dan tidak dihitung sebagai kehadiran.
+                  </Text>
+                </Card>
+              ))}
+            </View>
+          ) : null}
         </ScrollView>
 
         <BottomSheet
