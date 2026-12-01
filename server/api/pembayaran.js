@@ -9,6 +9,7 @@
 // Server Key hanya dibaca dari environment Vercel dan tidak pernah dikirim ke
 // client. Respons endpoint ini hanya berisi `token` dan `redirect_url` Snap.
 
+const crypto = require('crypto');
 const snap = require('midtrans-client');
 
 const { db, pemanggilDari } = require('../lib/admin');
@@ -28,7 +29,11 @@ function klienSnap() {
 
 /** Midtrans membatasi `order_id` 50 karakter dan unik per transaksi. */
 function buatOrderId(tagihanId, percobaan) {
-  return `${tagihanId}_${percobaan}`.slice(0, 50);
+  const awalan = String(tagihanId).slice(0, 28);
+  const acak = crypto.randomBytes(3).toString('hex');
+  const unik = `${Number(percobaan).toString(36)}${acak}`;
+
+  return `${awalan}_${unik}`.slice(0, 50);
 }
 
 async function tangani(req, res) {
