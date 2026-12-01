@@ -343,9 +343,18 @@ service cloud.firestore {
     // -----------------------------------------------------------------------
 
     match /kelas/{kelasId} {
-      allow get, list: if masuk()
+      allow get: if masuk()
         && (
           aslabPengelolaKelas(kelasId)
+          || (asprak() && asprakDitugaskan(kelasId))
+          || (praktikan() && request.auth.uid in resource.data.pesertaIds)
+        );
+
+      allow list: if masuk()
+        && (
+          (aslab()
+            && resource.data.aslabId == request.auth.uid
+            && resource.data.mataKuliahId == profil(request.auth.uid).mataKuliahId)
           || (asprak() && asprakDitugaskan(kelasId))
           || (praktikan() && request.auth.uid in resource.data.pesertaIds)
         );
@@ -383,7 +392,7 @@ service cloud.firestore {
         )
         && request.resource.data.pesertaIds is list;
 
-      allow delete: if false;
+      allow delete: if aslabPengelolaKelas(kelasId);
 
       // Penugasan Asprak: document ID harus UID Asprak agar dapat diperiksa
       // langsung oleh Rules. Riwayat penugasan dipertahankan dengan status nonaktif,
@@ -458,33 +467,42 @@ service cloud.firestore {
             && request.auth.uid in kelasSesi().pesertaIds)
         );
 
-      allow create: if asprak()
-        && request.resource.data.asistenId == request.auth.uid
+      allow create: if aslabPengelolaKelas(request.resource.data.kelasId)
         && request.resource.data.status == 'belum-dibuka'
         && request.resource.data.keys().hasAll(
           ['kelasId', 'asistenId', 'hari', 'tanggal', 'jamMulai',
            'jamSelesai', 'status', 'labId', 'labNama', 'dibuatPada']
         )
-        && asprakDitugaskan(request.resource.data.kelasId)
         && exists(
           /databases/$(database)/documents/labs/$(request.resource.data.labId)
         );
 
-      allow update: if asprak()
-        && resource.data.asistenId == request.auth.uid
-        && asprakDitugaskan(resource.data.kelasId)
-        && request.resource.data.kelasId == resource.data.kelasId
-        && request.resource.data.asistenId == resource.data.asistenId
-        && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['status', 'dibukaPada', 'ditutupPada'])
-        && (
-          (resource.data.status == 'belum-dibuka'
-            && request.resource.data.status in ['belum-dibuka', 'dibuka'])
-          || (resource.data.status == 'dibuka'
-            && request.resource.data.status in ['dibuka', 'ditutup'])
+      allow update: if (
+          aslabPengelolaKelas(resource.data.kelasId)
+          && resource.data.status == 'belum-dibuka'
+          && request.resource.data.kelasId == resource.data.kelasId
+          && request.resource.data.status == 'belum-dibuka'
+          && exists(
+            /databases/$(database)/documents/labs/$(request.resource.data.labId)
+          )
+        )
+        || (
+          asprak()
+          && asprakDitugaskan(resource.data.kelasId)
+          && request.resource.data.kelasId == resource.data.kelasId
+          && request.resource.data.asistenId == resource.data.asistenId
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'dibukaPada', 'ditutupPada'])
+          && (
+            (resource.data.status == 'belum-dibuka'
+              && request.resource.data.status in ['belum-dibuka', 'dibuka'])
+            || (resource.data.status == 'dibuka'
+              && request.resource.data.status in ['dibuka', 'ditutup'])
+          )
         );
 
-      allow delete: if false;
+      allow delete: if aslabPengelolaKelas(resource.data.kelasId)
+        && resource.data.status == 'belum-dibuka';
 
       // Presensi: praktikan hanya dapat membuat presensi miliknya sendiri
       // ketika sesi dibuka dan ia terdaftar sebagai peserta kelas.
