@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { Platform, Text, View } from 'react-native';
 
 import {
   AppButton,
@@ -10,6 +10,10 @@ import {
   SectionHeader,
   TextField,
 } from '@/components/ui';
+import {
+  FieldJamAslab,
+  PemilihJamAslab,
+} from '@/features/aslab/field-jam-aslab';
 import {
   BATAS_KETERLAMBATAN_BAWAAN,
   CAKUPAN_LOKASI_BAWAAN,
@@ -87,6 +91,9 @@ export function FormLaboratorium({
   const [jamMaksimalBukaSesi, setJamMaksimalBukaSesi] = useState(
     nilaiAwal?.jamMaksimalBukaSesi ?? JAM_MAKSIMAL_BUKA_SESI_BAWAAN,
   );
+  const [pickerJamAktif, setPickerJamAktif] = useState<
+    'minimal' | 'maksimal' | null
+  >(null);
 
   const [pesanGagal, setPesanGagal] = useState<string | null>(null);
   const [menyimpan, setMenyimpan] = useState(false);
@@ -325,30 +332,64 @@ export function FormLaboratorium({
 
         <View className="flex-row gap-two">
           <View className="flex-1">
-            <TextField
+            <FieldJamAslab
+              aktif={pickerJamAktif === 'minimal'}
+              disabled={menyimpan}
               label="Jam minimal buka sesi"
-              placeholder="07:00"
-              value={jamMinimalBukaSesi}
-              onChangeText={(nilai) => {
+              nilai={jamMinimalBukaSesi}
+              onBuka={() =>
+                setPickerJamAktif((aktif) =>
+                  aktif === 'minimal' ? null : 'minimal',
+                )
+              }
+              onChange={(nilai) => {
                 setJamMinimalBukaSesi(nilai);
                 setPesanGagal(null);
               }}
-              autoCapitalize="none"
             />
           </View>
           <View className="flex-1">
-            <TextField
+            <FieldJamAslab
+              aktif={pickerJamAktif === 'maksimal'}
+              disabled={menyimpan}
               label="Jam maksimal buka sesi"
-              placeholder="21:00"
-              value={jamMaksimalBukaSesi}
-              onChangeText={(nilai) => {
+              nilai={jamMaksimalBukaSesi}
+              onBuka={() =>
+                setPickerJamAktif((aktif) =>
+                  aktif === 'maksimal' ? null : 'maksimal',
+                )
+              }
+              onChange={(nilai) => {
                 setJamMaksimalBukaSesi(nilai);
                 setPesanGagal(null);
               }}
-              autoCapitalize="none"
             />
           </View>
         </View>
+
+        {pickerJamAktif === 'minimal' && Platform.OS !== 'web' ? (
+          <PemilihJamAslab
+            label="jam minimal buka sesi"
+            nilai={jamMinimalBukaSesi}
+            onPilih={(nilai) => {
+              setJamMinimalBukaSesi(nilai);
+              setPesanGagal(null);
+            }}
+            onTutup={() => setPickerJamAktif(null)}
+          />
+        ) : null}
+
+        {pickerJamAktif === 'maksimal' && Platform.OS !== 'web' ? (
+          <PemilihJamAslab
+            label="jam maksimal buka sesi"
+            nilai={jamMaksimalBukaSesi}
+            onPilih={(nilai) => {
+              setJamMaksimalBukaSesi(nilai);
+              setPesanGagal(null);
+            }}
+            onTutup={() => setPickerJamAktif(null)}
+          />
+        ) : null}
       </Card>
 
       {pesanGagal ? (
