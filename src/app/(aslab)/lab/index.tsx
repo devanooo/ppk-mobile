@@ -20,6 +20,7 @@ export default function LabAslabRoute() {
     buatKelasTunggal,
     editKelas,
     hapusKelas,
+    simpanBulkKelas,
   } = useKelasAslab(user?.id, user?.mataKuliahId);
 
   if (!user || user.peran !== 'aslab') {
@@ -47,6 +48,7 @@ export default function LabAslabRoute() {
           params: { kelasId },
         } as never)
       }
+      onSimpanBulkKelas={(baris) => simpanBulkKelas(baris, data)}
       onTambahKelasTunggal={buatKelasTunggal}
       onTambahLab={() => router.push('/(aslab)/lab/tambah' as Href)}
       pesanGalat={pesanGalat}

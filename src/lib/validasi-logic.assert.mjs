@@ -9,6 +9,9 @@ import {
   PESAN_VALIDASI,
   buatNamaKelasMatkul,
   ekstrakKodeKelas,
+  lewatiHeaderCsv,
+  parseCsv,
+  parseCsvBulkKelas,
   validasiJamSesi,
   validasiNim,
 } from './validasi.ts';
@@ -57,5 +60,35 @@ pastikan(
   ekstrakKodeKelas('Pemrograman Web - Kelas A', 'Pemrograman Web') === 'Kelas A',
   'ekstrakKodeKelas harus mengembalikan bagian kelas',
 );
+
+// Parser CSV & validasi bulk kelas.
+const hasilCsvKoma = parseCsv('mata_kuliah,nama_kelas,kode_lab\n"Pemrograman, Web",Kelas C,LAB_AP');
+pastikan(hasilCsvKoma.length === 2, 'parseCsv harus membaca 2 baris');
+pastikan(
+  hasilCsvKoma[1][0] === 'Pemrograman, Web',
+  'parseCsv harus mempertahankan koma di dalam tanda kutip',
+);
+
+const hasilCsvTitikKoma = lewatiHeaderCsv(
+  parseCsv('mata_kuliah;nama_kelas;kode_lab\nPemrograman Web;D;LAB_B'),
+  ['mata_kuliah'],
+);
+pastikan(hasilCsvTitikKoma.length === 1, 'lewatiHeaderCsv harus melewati baris header');
+
+const hasilBulk = parseCsvBulkKelas(
+  [
+    'mata_kuliah,nama_kelas,kode_lab',
+    'Pemrograman Web,Kelas C,LAB_AP',
+    'Pemrograman Web,,LAB_AP',
+    'Pemrograman Web,Kelas A,LAB_AP',
+  ].join('\n'),
+  [{ id: 'mk1', kode: 'PW01', nama: 'Pemrograman Web' }],
+  [{ id: 'lab_ap', code: 'LAB_AP', name: 'Lab AP' }],
+  [{ id: 'k1', nama: 'Pemrograman Web - Kelas A' }],
+);
+pastikan(hasilBulk.length === 3, 'parseCsvBulkKelas harus memproses 3 baris data');
+pastikan(hasilBulk[0].status === 'diterima', 'baris valid harus berstatus diterima');
+pastikan(hasilBulk[1].status === 'ditolak', 'baris kelas kosong harus ditolak');
+pastikan(hasilBulk[2].status === 'ditolak', 'baris duplikat kelas harus ditolak');
 
 console.log(`OK ${jumlah} pemeriksaan validasi`);

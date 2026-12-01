@@ -21,9 +21,15 @@ import {
   type MataKuliahInfo,
 } from '@/lib/kelas';
 import { type Laboratorium } from '@/lib/laboratorium';
-import { buatNamaKelasMatkul, ekstrakKodeKelas } from '@/lib/validasi';
+import {
+  buatNamaKelasMatkul,
+  ekstrakKodeKelas,
+  type BarisReviewBulk,
+  type PayloadBulkKelas,
+} from '@/lib/validasi';
 
 import { KerangkaTabAslab } from './kerangka-tab-aslab';
+import { PanelBulkCsv } from './panel-bulk-csv';
 import { PilihLabDropdown } from './pilih-lab-dropdown';
 
 type ModeHalamanLab = 'kelas' | 'ruang';
@@ -60,6 +66,9 @@ type LabAslabScreenProps = {
     labNama: string;
   }) => Promise<HasilAksi>;
   onHapusKelas: (kelasId: string) => Promise<HasilAksi>;
+  onSimpanBulkKelas: (
+    baris: BarisReviewBulk<PayloadBulkKelas>[],
+  ) => Promise<HasilAksi>;
   onKelolaSesi: (kelasId: string) => void;
 };
 
@@ -78,6 +87,7 @@ export function LabAslabScreen({
   onTambahKelasTunggal,
   onEditKelas,
   onHapusKelas,
+  onSimpanBulkKelas,
   onKelolaSesi,
 }: LabAslabScreenProps) {
   const tema = useTheme();
@@ -339,23 +349,17 @@ export function LabAslabScreen({
             ) : null}
 
             {modeInput === 'bulk' ? (
-              <Card tone="muted">
-                <EmptyState
-                  judul="Bulk CSV kelas segera hadir"
-                  deskripsi="Unduh template CSV, halaman review accept/deny/update, dan penyimpanan massal kelas akan disambungkan pada Tahap 3."
-                  ikon={
-                    <SymbolView
-                      name={{
-                        ios: 'doc.text',
-                        android: 'description',
-                        web: 'description',
-                      }}
-                      size={32}
-                      tintColor={tema.primary}
-                    />
-                  }
-                />
-              </Card>
+              <PanelBulkCsv
+                jenis="kelas"
+                kelasList={daftarKelas}
+                matkulList={mataKuliah ? [mataKuliah] : []}
+                onSelesaiSimpan={(pesan) => {
+                  setUmpanBalik({ jenis: 'sukses', pesan });
+                  setModeInput('daftar');
+                }}
+                onSimpanKelas={onSimpanBulkKelas}
+                ruangLabList={daftarLab}
+              />
             ) : null}
 
             {modeInput === 'daftar' ? (
@@ -728,7 +732,9 @@ export function LabAslabScreen({
               />
               <AppButton
                 accessibilityLabel="Konfirmasi hapus kelas"
-                className="flex-1"
+                className={`flex-1 rounded-pill border ${
+                  menyimpan ? 'border-danger/40' : 'border-danger'
+                }`}
                 disabled={menyimpan}
                 label={menyimpan ? 'Menghapus...' : 'Hapus'}
                 onPress={konfirmasiHapusKelas}

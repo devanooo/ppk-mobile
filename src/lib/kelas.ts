@@ -14,17 +14,23 @@ import {
   serverTimestamp,
   updateDoc,
   where,
+  writeBatch,
   type Firestore,
   type Timestamp,
 } from 'firebase/firestore';
 
 import { kelasConverter, mataKuliahConverter } from '@/lib/konversi';
+import type { Laboratorium } from '@/lib/laboratorium';
 import {
   validasiWaktuSesi,
   type DataLabSesi,
   type SesiFirestore,
 } from '@/lib/sesi';
-import { buatNamaKelasMatkul } from '@/lib/validasi';
+import {
+  buatNamaKelasMatkul,
+  type BarisReviewBulk,
+  type PayloadBulkKelas,
+} from '@/lib/validasi';
 import type { KelasFirestore } from '@/types/firestore';
 import { pesanDariGalat } from './izin-aturan';
 
@@ -560,6 +566,129 @@ export async function hapusKelasAslab({
     await deleteDoc(doc(db, 'kelas', kelasId));
 
     return { ok: true, pesan: 'Kelas berhasil dihapus' };
+  } catch (galat) {
+    return { ok: false, pesan: pesanGalatKelas(galat) };
+  }
+}
+
+/** Menyimpan banyak kelas sekaligus dari hasil review CSV menggunakan writeBatch. */
+export async function buatKelasMassalAslab({
+  db,
+  aslabId,
+  mataKuliahId,
+  namaMataKuliah,
+  barisDiterima,
+  daftarLab,
+}: {
+  db: Firestore;
+  aslabId: string;
+  mataKuliahId: string;
+  namaMataKuliah: string;
+  barisDiterima: BarisReviewBulk<PayloadBulkKelas>[];
+  daftarLab: Laboratorium[];
+}): Promise<HasilAksi> {
+  if (!aslabId.trim() || !mataKuliahId.trim() || !namaMataKuliah.trim()) {
+    return { ok: false, pesan: 'Profil mata kuliah Aslab belum lengkap' };
+  }
+
+  const kandidat = barisDiterima.filter((item) => item.status === 'diterima');
+  if (kandidat.length === 0) {
+    return {
+      ok: false,
+      pesan: 'Tidak ada baris berstatus diterima untuk disimpan',
+    };
+  }
+
+  try {
+    const hasilAda = await getDocs(
+      query(
+        collection(db, 'kelas').withConverter(kelasConverter),
+        where('aslabId', '==', aslabId),
+        where('mataKuliahId', '==', mataKuliahId),
+      ),
+    );
+
+    const namaTerpakai = new Set(
+      hasilAda.docs.map((dok) => dok.data().nama.trim().toLowerCase()),
+    );
+
+    const daftarSiap: {
+      nama: string;
+      labId: string;
+      lab: string;
+    }[] = [];
+
+    for (const baris of kandidat) {
+      const namaGabungan = buatNamaKelasMatkul(
+        namaMataKuliah,
+        baris.data.namaKelas,
+      );
+
+      if (!namaGabungan) {
+        return {
+          ok: false,
+          pesan: `Baris #${baris.nomorBaris}: nama kelas tidak valid`,
+        };
+      }
+
+      const kunciNama = namaGabungan.toLowerCase();
+      if (namaTerpakai.has(kunciNama)) {
+        return {
+          ok: false,
+          pesan: `Baris #${baris.nomorBaris}: kelas "${namaGabungan}" duplikat atau sudah terdaftar`,
+        };
+      }
+
+      const targetLab = baris.data.kodeLab.trim().toLowerCase();
+      const labCocok = daftarLab.find(
+        (lab) =>
+          lab.code.trim().toLowerCase() === targetLab ||
+          lab.id.trim().toLowerCase() === targetLab,
+      );
+
+      if (!labCocok) {
+        return {
+          ok: false,
+          pesan: `Baris #${baris.nomorBaris}: kode lab "${baris.data.kodeLab}" tidak ditemukan`,
+        };
+      }
+
+      namaTerpakai.add(kunciNama);
+      daftarSiap.push({
+        nama: namaGabungan,
+        labId: labCocok.id,
+        lab: labCocok.name,
+      });
+    }
+
+    const UKURAN_BATCH = 400;
+    const koleksi = collection(db, 'kelas').withConverter(kelasConverter);
+
+    for (let i = 0; i < daftarSiap.length; i += UKURAN_BATCH) {
+      const batch = writeBatch(db);
+      const potongan = daftarSiap.slice(i, i + UKURAN_BATCH);
+
+      for (const item of potongan) {
+        const ref = doc(koleksi);
+        batch.set(ref, {
+          nama: item.nama,
+          lab: item.lab,
+          labId: item.labId,
+          mataKuliahId,
+          aslabId,
+          asistenId: '',
+          pesertaIds: [],
+          dibuatPada: serverTimestamp(),
+        });
+      }
+
+      await batch.commit();
+    }
+
+    return {
+      ok: true,
+      pesan: `${daftarSiap.length} kelas berhasil disimpan ke database`,
+    };
   } catch (galat) {
     return { ok: false, pesan: pesanGalatKelas(galat) };
   }
