@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { doc, onSnapshot } from 'firebase/firestore';
+
+import { useCallback, useMemo, useState } from 'react';
+import { doc, getDoc } from 'firebase/firestore';
 
 import { LABORATORY_OPTIONS } from '@/features/maps/constants/laboratory';
 import { useLaboratories } from '@/features/maps/hooks/useLaboratories';
 import { useLocation } from '@/features/maps/hooks/useLocation';
 import { labDariSesi } from '@/features/maps/pemilihan-lab';
 import { calculateDistance } from '@/features/maps/utils/haversine';
-import { useDetailSesiPraktikan } from '@/features/praktikan/use-detail-sesi-praktikan';
 import { db } from '@/lib/firebase';
 import { catatPresensi } from '@/lib/presensi';
 import { PESAN_QR, bacaPayloadQr, periksaPayloadQr } from '@/lib/qr';
@@ -20,6 +20,8 @@ import type { StatusLokasi } from './layar-pindai';
 import { cariLaboratorium, keLabPresensi, petakanLab } from './lokasi';
 import { usePemindaiQr } from './use-pemindai-qr';
 
+import type { SesiFirestore } from '@/lib/sesi';
+
 const DEPS = {
   bacaQr: bacaPayloadQr,
   periksaQr: periksaPayloadQr,
@@ -27,7 +29,11 @@ const DEPS = {
   hitungJarak: calculateDistance,
 };
 
-/** Alasan penolakan dipetakan ke empat dialog pada referensi 04. */
+type DetailSesi = SesiFirestore & {
+  namaKelas: string;
+  lab: string;
+};
+
 function keJenisHasil(alasan: AlasanAturan | AlasanIdentitas): JenisHasil {
   switch (alasan) {
     case 'DI_LUAR_RADIUS':
@@ -43,59 +49,22 @@ function keJenisHasil(alasan: AlasanAturan | AlasanIdentitas): JenisHasil {
   }
 }
 
-/**
- * Penghubung layar pindai: izin kamera, lokasi perangkat, data sesi, dan
- * pelabuhan lab → satu hasil validasi. Data sesi tetap dibaca lewat hook yang
- * sudah ada, tidak diduplikasi di layar.
- */
-export function useLayarPindai(sesiId: string, praktikanId: string) {
+export function useLayarPindai(_sesiId: string, praktikanId: string) {
   const kamera = usePemindaiQr();
   const lokasi = useLocation();
   const { laboratories } = useLaboratories();
-  const detail = useDetailSesiPraktikan(db, sesiId, praktikanId);
 
   const [hasil, setHasil] = useState<JenisHasil | null>(null);
-  const [pesertaIds, setPesertaIds] = useState<string[]>([]);
-  const [sudahPresensi, setSudahPresensi] = useState(false);
+  const [sesi, setSesi] = useState<DetailSesi | null>(null);
   const [menyimpan, setMenyimpan] = useState(false);
 
-  // Peserta kelas dibaca dari dokumen kelas sesi: aturan menolak praktikan
-  // yang tidak terdaftar, dan Security Rules menegakkan hal yang sama.
-  // Selama sesi belum termuat, `pesertaIds` tetap kosong sehingga validasi
-  // gagal-tertutup (menolak), bukan lolos tanpa pemeriksaan.
-  const kelasId = detail.sesi?.kelasId;
-
-  useEffect(() => {
-    if (!kelasId) return;
-
-    return onSnapshot(doc(db, 'kelas', kelasId), (snapshot) => {
-      const daftar = snapshot.exists() ? snapshot.data().pesertaIds : [];
-
-      setPesertaIds(Array.isArray(daftar) ? daftar : []);
-    });
-  }, [kelasId]);
-
-  // Duplikasi presensi dicek dari dokumen presensi praktikan itu sendiri.
-  useEffect(() => {
-    if (!sesiId || !praktikanId) return;
-
-    return onSnapshot(
-      doc(db, 'sesi', sesiId, 'presensi', praktikanId),
-      (snapshot) => setSudahPresensi(snapshot.exists()),
-    );
-  }, [praktikanId, sesiId]);
-
-  /**
-   * Sumber utama koordinat dan radius adalah dokumen sesi (`labId`,
-   * `labLatitude`, `labLongitude`, `labRadiusMeters`, milik P1). Koleksi `labs`
-   * hanya cadangan untuk sesi lama yang belum menyimpan data lab; dengan begitu
-   * validasi tidak bergantung pada rules `labs`.
-   */
   const lab = useMemo(() => {
-    if (!detail.sesi) return null;
+    if (!sesi) return null;
 
-    const dariSesi = labDariSesi(detail.sesi);
-    const idLab = dariSesi ? petakanLab(dariSesi.id, LABORATORY_OPTIONS) : null;
+    const dariSesi = labDariSesi(sesi);
+    const idLab = dariSesi
+      ? petakanLab(dariSesi.id, LABORATORY_OPTIONS)
+      : null;
 
     if (dariSesi && idLab) {
       return {
@@ -109,15 +78,18 @@ export function useLayarPindai(sesiId: string, praktikanId: string) {
 
     const dokumen = cariLaboratorium(
       laboratories,
-      detail.sesi.lab,
+      sesi.lab,
       LABORATORY_OPTIONS,
     );
 
     return dokumen ? keLabPresensi(dokumen) : null;
-  }, [detail.sesi, laboratories]);
+  }, [sesi, laboratories]);
 
   const statusLokasi: StatusLokasi = useMemo(() => {
-    if (lokasi.status === 'permission-denied' || lokasi.status === 'gps-disabled') {
+    if (
+      lokasi.status === 'permission-denied' ||
+      lokasi.status === 'gps-disabled'
+    ) {
       return 'tidak-aktif';
     }
 
@@ -130,47 +102,134 @@ export function useLayarPindai(sesiId: string, praktikanId: string) {
 
   const terimaTeks = useCallback(
     async (teks: string) => {
-      if (!detail.sesi || menyimpan) return;
+      if (menyimpan) return;
 
-      // Identitas dan duplikasi diperiksa lebih dulu: praktikan asing tidak
-      // boleh menerima pesan "di luar radius".
-      const hasilIdentitas = validasiIdentitas({
-        praktikanId,
-        pesertaIds,
-        sudahPresensi,
-      });
+      setSesi(null);
 
-      if (!hasilIdentitas.ok) {
-        setHasil(keJenisHasil(hasilIdentitas.alasan));
+      // Ambil ID sesi langsung dari isi QR.
+      const hasilBaca = bacaPayloadQr(teks);
+
+      if (!hasilBaca.ok) {
+        setHasil('qr-tidak-valid');
         return;
       }
 
-      const hasilValidasi = validasiPresensi(
-        {
-          payloadTeks: teks,
-          sesiId,
-          statusSesi: detail.sesi.status,
-          lab,
-          lokasi: lokasi.location
-            ? {
-                latitude: lokasi.location.latitude,
-                longitude: lokasi.location.longitude,
-              }
-            : null,
-        },
-        DEPS,
-      );
+      const sesiId = hasilBaca.payload.sesiId;
 
-      if (!hasilValidasi.ok) {
-        setHasil(keJenisHasil(hasilValidasi.alasan));
-        return;
-      }
-
-      // Validasi lolos: presensi baru dicatat sekarang, bukan saat QR terbaca
-      // (NFR-05). Gagal simpan tidak boleh ditampilkan sebagai berhasil.
       setMenyimpan(true);
 
       try {
+        // Ambil data sesi berdasarkan ID dari QR.
+        const dokumenSesi = await getDoc(doc(db, 'sesi', sesiId));
+
+        if (!dokumenSesi.exists()) {
+          setHasil('presensi-tidak-valid');
+          return;
+        }
+
+        const dataSesi = dokumenSesi.data();
+
+        // Ambil data kelas untuk nama kelas, lab, dan daftar peserta.
+        const dokumenKelas = await getDoc(
+          doc(db, 'kelas', String(dataSesi.kelasId ?? '')),
+        );
+
+        if (!dokumenKelas.exists()) {
+          setHasil('presensi-tidak-valid');
+          return;
+        }
+
+        const dataKelas = dokumenKelas.data();
+        const pesertaIds: string[] = Array.isArray(dataKelas.pesertaIds)
+          ? dataKelas.pesertaIds
+          : [];
+
+        // Periksa apakah praktikan sudah pernah melakukan presensi.
+        const dokumenPresensi = await getDoc(
+          doc(db, 'sesi', sesiId, 'presensi', praktikanId),
+        );
+
+        const sudahPresensi = dokumenPresensi.exists();
+
+        // Identitas dan keanggotaan kelas diperiksa sebelum validasi lokasi.
+        const hasilIdentitas = validasiIdentitas({
+          praktikanId,
+          pesertaIds,
+          sudahPresensi,
+        });
+
+        if (!hasilIdentitas.ok) {
+          setHasil(keJenisHasil(hasilIdentitas.alasan));
+          return;
+        }
+
+        const detailSesi: DetailSesi = {
+          id: dokumenSesi.id,
+          kelasId: String(dataSesi.kelasId ?? ''),
+          asistenId: String(dataSesi.asistenId ?? ''),
+          hari: String(dataSesi.hari ?? ''),
+          tanggal: String(dataSesi.tanggal ?? ''),
+          jamMulai: String(dataSesi.jamMulai ?? ''),
+          jamSelesai: String(dataSesi.jamSelesai ?? ''),
+          status: dataSesi.status ?? 'belum-dibuka',
+          dibuatPada: dataSesi.dibuatPada?.toDate?.() ?? new Date(0),
+          dibukaPada: dataSesi.dibukaPada?.toDate?.(),
+          ditutupPada: dataSesi.ditutupPada?.toDate?.(),
+          labId: dataSesi.labId,
+          labNama: dataSesi.labNama,
+          labLatitude: dataSesi.labLatitude,
+          labLongitude: dataSesi.labLongitude,
+          labRadiusMeters: dataSesi.labRadiusMeters,
+          namaKelas: String(dataKelas.nama ?? ''),
+          lab: String(dataSesi.labNama ?? dataKelas.lab ?? ''),
+        };
+
+        setSesi(detailSesi);
+
+        const dariSesi = labDariSesi(detailSesi);
+        const idLab = dariSesi
+          ? petakanLab(dariSesi.id, LABORATORY_OPTIONS)
+          : null;
+
+        const labSesi =
+          dariSesi && idLab
+            ? {
+                id: idLab,
+                nama: dariSesi.nama,
+                latitude: dariSesi.latitude,
+                longitude: dariSesi.longitude,
+                radiusMeter: dariSesi.radiusMeters,
+              }
+            : (() => {
+                const dokumen = cariLaboratorium(
+                  laboratories,
+                  detailSesi.lab,
+                  LABORATORY_OPTIONS,
+                );
+
+                return dokumen ? keLabPresensi(dokumen) : null;
+              })();
+
+        const hasilValidasi = validasiPresensi(
+          {
+            payloadTeks: teks,
+            statusSesi: detailSesi.status,
+            lab: labSesi,
+            lokasi: lokasi.location
+              ? {
+                  latitude: lokasi.location.latitude,
+                  longitude: lokasi.location.longitude,
+                }
+              : null,
+          },
+          DEPS,
+        );
+
+        if (!hasilValidasi.ok) {
+          setHasil(keJenisHasil(hasilValidasi.alasan));
+          return;
+        }
+
         const dicatat = await catatPresensi({
           db,
           sesiId,
@@ -183,11 +242,13 @@ export function useLayarPindai(sesiId: string, praktikanId: string) {
         });
 
         setHasil(dicatat.ok ? 'berhasil' : 'gagal-simpan');
+      } catch {
+        setHasil('gagal-simpan');
       } finally {
         setMenyimpan(false);
       }
     },
-    [detail.sesi, lab, lokasi.location, menyimpan, pesertaIds, praktikanId, sesiId, sudahPresensi],
+    [lokasi.location, menyimpan, praktikanId, laboratories],
   );
 
   const onTerdeteksi = useCallback(
@@ -203,7 +264,6 @@ export function useLayarPindai(sesiId: string, praktikanId: string) {
   }, [kamera]);
 
   return {
-    // Kamera
     izinKamera: kamera.izinDiberikan,
     memuatIzinKamera: kamera.memuatIzin,
     bisaMintaKamera: kamera.bisaDimintaLagi,
@@ -216,7 +276,6 @@ export function useLayarPindai(sesiId: string, praktikanId: string) {
     terkunci: kamera.terkunci,
     onTerdeteksi,
 
-    // Lokasi
     statusLokasi,
     izinLokasi: lokasi.permissionGranted,
     bisaMintaLokasi: lokasi.status !== 'permission-denied',
@@ -229,20 +288,18 @@ export function useLayarPindai(sesiId: string, praktikanId: string) {
         }
       : undefined,
 
-    // Sesi
-    sesi: detail.sesi
+    sesi: sesi
       ? {
-          namaKelas: detail.sesi.namaKelas,
-          lab: detail.sesi.lab,
-          hari: detail.sesi.hari,
-          tanggal: detail.sesi.tanggal,
-          jamMulai: detail.sesi.jamMulai,
-          jamSelesai: detail.sesi.jamSelesai,
-          status: detail.sesi.status,
+          namaKelas: sesi.namaKelas,
+          lab: sesi.lab,
+          hari: sesi.hari,
+          tanggal: sesi.tanggal,
+          jamMulai: sesi.jamMulai,
+          jamSelesai: sesi.jamSelesai,
+          status: sesi.status,
         }
       : null,
 
-    // Hasil
     hasil,
     onAksiHasil: tutupHasil,
     onTutupHasil: tutupHasil,

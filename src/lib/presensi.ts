@@ -15,19 +15,27 @@ import type { UserFirestore } from '@/types/firestore';
 
 import { pesanDariGalat } from './izin-aturan';
 
+export type StatusKehadiranPresensi = 'excused-absence';
+
 export type PresensiDetail = {
   praktikanId: string;
   nama: string;
   nomorInduk: string;
   waktu: Date;
+  statusKehadiran?: StatusKehadiranPresensi;
 };
 
 export type HasilMuatPresensi =
   | { ok: true; data: PresensiDetail[] }
   | { ok: false; pesan: string };
 
+export type DataPresensiSaya = {
+  waktu: Date | null;
+  statusKehadiran?: StatusKehadiranPresensi;
+};
+
 export type HasilMuatPresensiSaya =
-  | { ok: true; data: Date | null }
+  | { ok: true; data: DataPresensiSaya | null }
   | { ok: false; pesan: string };
 
 export type HasilAksiPresensi = {
@@ -35,7 +43,7 @@ export type HasilAksiPresensi = {
   pesan: string;
 };
 
-function ubahWaktu(waktu: unknown): Date {
+function ubahWaktu(waktu: unknown): Date | null {
   if (
     waktu &&
     typeof (waktu as Timestamp).toDate === 'function'
@@ -43,7 +51,7 @@ function ubahWaktu(waktu: unknown): Date {
     return (waktu as Timestamp).toDate();
   }
 
-  return new Date(0);
+  return null;
 }
 
 /** Mendengarkan daftar presensi dalam satu sesi untuk rekap asisten. */
@@ -69,7 +77,11 @@ export function dengarkanPresensiSesi(
               praktikanId: dokumen.id,
               nama: data?.nama ?? 'Praktikan',
               nomorInduk: data?.nomorInduk ?? '-',
-              waktu: ubahWaktu(presensi.waktu),
+              waktu: ubahWaktu(presensi.waktu) ?? new Date(0),
+              statusKehadiran:
+                presensi.statusKehadiran === 'excused-absence'
+                  ? 'excused-absence' as const
+                  : undefined,
             };
           }),
         );
@@ -102,9 +114,17 @@ export function dengarkanPresensiSaya(
         return;
       }
 
+      const presensi = snapshot.data();
+
       onData({
         ok: true,
-        data: ubahWaktu(snapshot.data().waktu),
+        data: {
+          waktu: ubahWaktu(presensi.waktu),
+          statusKehadiran:
+            presensi.statusKehadiran === 'excused-absence'
+              ? 'excused-absence'
+              : undefined,
+        },
       });
     },
     (galat) => {
@@ -115,9 +135,7 @@ export function dengarkanPresensiSaya(
 
 /**
  * Bukti validasi yang ikut disimpan supaya radius laboratorium tidak hanya
- * diperiksa di layar (NFR-05, US-07 AC-10). Nilainya berasal dari hasil
- * `validasiPresensi` di klien: lab yang cocok, jarak terukur, dan masa berlaku
- * QR yang dipakai.
+ * diperiksa di layar (NFR-05, US-07 AC-10).
  */
 export type BuktiPresensi = {
   labId: string;
@@ -127,13 +145,7 @@ export type BuktiPresensi = {
 
 /**
  * Mencatat presensi praktikan satu kali untuk satu sesi.
- *
- * Seluruh ketentuan ditegakkan di sini, bukan hanya di layar (NFR-05): sesi ada
- * dan `dibuka`, praktikan peserta kelas, dan belum ada presensi. Security Rules
- * menegakkan hal yang sama.
- *
- * `bukti` opsional supaya pemanggil lama tetap jalan. Bila dikirim, dokumen
- * presensi memuat lab, jarak, dan masa berlaku QR yang dipakai.
+ * Sesi harus dibuka, praktikan harus terdaftar, dan presensi belum ada.
  */
 export async function catatPresensi({
   db,

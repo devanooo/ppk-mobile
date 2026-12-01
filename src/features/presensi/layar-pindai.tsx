@@ -1,15 +1,19 @@
+
 import { SymbolView } from 'expo-symbols';
 import { ScrollView, Text, View } from 'react-native';
 
 import { AppButton, IconButton, Screen, StatusBadge } from '@/components/ui';
 import { MaxContentWidth } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { formatTanggalPanjang, rentangJamTitik } from '@/features/praktikan/format-sesi';
+import { useRuangBawahKonten } from '@/hooks/use-tab-bar-layout';
+import {
+  formatTanggalPanjang,
+  rentangJamTitik,
+} from '@/features/praktikan/format-sesi';
 
 import { DialogHasil, type JenisHasil } from './dialog-hasil';
 import { PanelKamera } from './panel-kamera';
 
-/** Status lokasi yang ditampilkan pada kartu lokasi, mengikuti referensi 03. */
 export type StatusLokasi =
   | 'tidak-aktif'
   | 'mencari'
@@ -49,11 +53,9 @@ type LayarPindaiProps = {
   hasil: JenisHasil | null;
   onAksiHasil: () => void;
   onTutupHasil: () => void;
-  /** Transaksi presensi sedang berjalan; kamera sudah terkunci. */
   menyimpan: boolean;
 };
 
-/** Strip status tepat di bawah panel kamera, mis. "Memindai QR Code...". */
 function StripStatus({ teks }: { teks: string }) {
   return (
     <View
@@ -78,7 +80,8 @@ function KartuLokasi({
 }) {
   const tema = useTheme();
 
-  const aktif = statusLokasi === 'terdeteksi' || statusLokasi === 'lab-dikenal';
+  const aktif =
+    statusLokasi === 'terdeteksi' || statusLokasi === 'lab-dikenal';
   const labDikenal = statusLokasi === 'lab-dikenal';
 
   const judul = labDikenal
@@ -106,7 +109,9 @@ function KartuLokasi({
       : 'border-border bg-backgroundElement';
 
   return (
-    <View className={`mt-three flex-row items-start gap-three rounded-md border p-three ${wadah}`}>
+    <View
+      className={`mt-three flex-row items-start gap-three rounded-md border p-three ${wadah}`}
+    >
       <View className="pt-half">
         <SymbolView
           name={{
@@ -119,9 +124,11 @@ function KartuLokasi({
         />
       </View>
 
-      <View className="flex-1 min-w-0">
+      <View className="min-w-0 flex-1">
         <View className="flex-row items-start justify-between gap-two">
-          <Text className="flex-1 min-w-0 text-body font-semibold text-text">{judul}</Text>
+          <Text className="min-w-0 flex-1 text-body font-semibold text-text">
+            {judul}
+          </Text>
 
           <View className="shrink-0">
             <StatusBadge
@@ -131,7 +138,9 @@ function KartuLokasi({
           </View>
         </View>
 
-        <Text className="mt-one text-small text-textSecondary">{keterangan}</Text>
+        <Text className="mt-one text-small text-textSecondary">
+          {keterangan}
+        </Text>
       </View>
     </View>
   );
@@ -140,7 +149,9 @@ function KartuLokasi({
 function KartuSesi({ sesi }: { sesi: InfoSesi }) {
   return (
     <View className="mt-three rounded-lg bg-surfaceMuted p-three">
-      <Text className="text-body font-semibold text-text">{sesi.namaKelas}</Text>
+      <Text className="text-body font-semibold text-text">
+        {sesi.namaKelas}
+      </Text>
 
       <Text className="mt-one text-small text-textSecondary">
         Praktikum · {sesi.lab || 'Lokasi belum diisi'}
@@ -153,11 +164,6 @@ function KartuSesi({ sesi }: { sesi: InfoSesi }) {
   );
 }
 
-/**
- * Layar pemindai QR praktikan sesuai referensi 03-qr-scanner:
- * header, panel kamera, strip status, kartu lokasi, blok informasi,
- * kartu sesi, lalu satu tombol izin navy di bawah.
- */
 export function LayarPindai({
   sesi,
   izinKamera,
@@ -184,6 +190,7 @@ export function LayarPindai({
   menyimpan,
 }: LayarPindaiProps) {
   const tema = useTheme();
+  const ruangBawah = useRuangBawahKonten();
 
   const butuhKamera = !izinKamera && !memuatIzinKamera;
   const butuhLokasi = !izinLokasi && statusLokasi === 'tidak-aktif';
@@ -208,22 +215,30 @@ export function LayarPindai({
       ? 'Aktifkan lokasi untuk memeriksa radius laboratorium.'
       : 'Arahkan kamera ke QR Code yang ditampilkan asisten.';
 
-  const labelTombol = butuhKamera && butuhLokasi
-    ? 'Izin kamera dan lokasi'
-    : butuhKamera
-      ? 'Izin kamera'
-      : butuhLokasi
-        ? 'Izin lokasi'
-        : 'Memindai QR Code...';
+  const labelTombol =
+    butuhKamera && butuhLokasi
+      ? 'Izin kamera dan lokasi'
+      : butuhKamera
+        ? 'Izin kamera'
+        : butuhLokasi
+          ? 'Izin lokasi'
+          : 'Memindai QR Code...';
 
   return (
     <Screen padded={false}>
-      <View className="w-full flex-1 self-center" style={{ maxWidth: MaxContentWidth }}>
+      <View
+        className="w-full flex-1 self-center"
+        style={{ maxWidth: MaxContentWidth }}
+      >
         <View className="w-full flex-row items-center gap-three px-three pt-two">
           <IconButton
             ikon={
               <SymbolView
-                name={{ ios: 'arrow.left', android: 'arrow_back', web: 'arrow_back' }}
+                name={{
+                  ios: 'arrow.left',
+                  android: 'arrow_back',
+                  web: 'arrow_back',
+                }}
                 size={20}
                 tintColor={tema.primary}
               />
@@ -242,7 +257,9 @@ export function LayarPindai({
         </View>
 
         <ScrollView
+          className="flex-1"
           contentContainerClassName="w-full px-three pb-four"
+          contentContainerStyle={{ paddingBottom: ruangBawah }}
           showsVerticalScrollIndicator={false}
         >
           <View className="mt-three">
@@ -268,16 +285,30 @@ export function LayarPindai({
             statusLokasi={statusLokasi}
           />
 
-          <Text className="mt-four text-body font-semibold text-text">{judulInfo}</Text>
-          <Text className="mt-one text-small text-textSecondary">{deskripsiInfo}</Text>
+          <Text className="mt-four text-body font-semibold text-text">
+            {judulInfo}
+          </Text>
+
+          <Text className="mt-one text-small text-textSecondary">
+            {deskripsiInfo}
+          </Text>
 
           {sesi ? <KartuSesi sesi={sesi} /> : null}
+
+          {!sesi ? (
+            <View className="mt-three">
+              <Text className="text-small text-textSecondary">
+                Informasi sesi akan muncul setelah QR berhasil dipindai.
+              </Text>
+            </View>
+          ) : null}
 
           {butuhKamera || butuhLokasi ? (
             <View className="mt-four">
               <AppButton
                 disabled={
-                  (butuhKamera && !bisaMintaKamera) || (butuhLokasi && !bisaMintaLokasi)
+                  (butuhKamera && !bisaMintaKamera) ||
+                  (butuhLokasi && !bisaMintaLokasi)
                 }
                 disabledReason={
                   butuhKamera && !bisaMintaKamera
@@ -292,14 +323,6 @@ export function LayarPindai({
                   if (butuhLokasi) onMintaLokasi();
                 }}
               />
-            </View>
-          ) : null}
-
-          {!sesi ? (
-            <View className="mt-three">
-              <Text className="text-small text-textSecondary">
-                Buka layar pemindai dari detail sesi agar informasi sesi tampil.
-              </Text>
             </View>
           ) : null}
         </ScrollView>

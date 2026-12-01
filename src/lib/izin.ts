@@ -1,20 +1,13 @@
+
 /**
  * Lapisan akses dokumen izin di Firestore (T-038).
  *
- * Kontrak koleksi mengikuti docs/sprints/sprint-2.md bagian 8.3:
+ * Collection:
  *   sesi/{sesiId}/izin/{uid}
- *     praktikanId, alasan, status, kategoriAi?, klasifikasiStatus,
- *     diprosesPada?, dibuatPada, diputuskanPada?, diputuskanOleh?
  *
- * ID dokumen sama dengan uid praktikan, jadi satu pengajuan per sesi per
- * praktikan dijamin oleh jalur tulis, bukan hanya oleh validasi UI.
- *
- * Catatan untuk P1: `db` diterima sebagai parameter, bukan diimpor dari
- * `@/lib/firebase`, karena modul itu belum ada saat berkas ini ditulis. Setelah
- * T-016 merge, layar cukup mengoper `db` dari `@/lib/firebase`; bentuk fungsi di
- * sini tidak berubah. Begitu `@/lib/konversi` menyediakan `izinConverter`
- * (T-017), pasang di `rujukanIzinSesi` lalu hapus konversi Timestamp manual di
- * `keIzin`. `pesanDariGalat` juga digantikan `petakanErrorFirestore` (T-018).
+ * Ketika izin disetujui, dokumen presensi praktikan juga diberi
+ * statusKehadiran = 'excused-absence' dalam transaksi yang sama,
+ * selama praktikan belum memiliki dokumen presensi.
  */
 
 import {
@@ -29,12 +22,17 @@ import {
   type Firestore,
 } from 'firebase/firestore';
 
-import type { Izin, IzinDokumen, KlasifikasiStatus, StatusIzin } from '@/features/izin/types';
+import type {
+  Izin,
+  IzinDokumen,
+  KlasifikasiStatus,
+  StatusIzin,
+} from '@/features/izin/types';
 import { izinConverter } from '@/lib/konversi';
 import type { IzinFirestore } from '@/types/firestore';
 
-import type { HasilKlasifikasi } from './ai-pemetaan';
 import { klasifikasiAlasan } from './ai';
+import type { HasilKlasifikasi } from './ai-pemetaan';
 import {
   PESAN_IZIN,
   bolehDiklasifikasiUlang,
@@ -44,15 +42,16 @@ import {
 } from './izin-aturan';
 
 export {
-  PESAN_IZIN,
-  PANJANG_ALASAN,
-  bolehDiajukan,
+  PANJANG_ALASAN, PESAN_IZIN, bolehDiajukan,
   bolehDiklasifikasiUlang,
   bolehDiputuskan,
   pesanDariGalat,
-  validasiAlasan,
+  validasiAlasan
 } from './izin-aturan';
-export type HasilMuat<T> = { ok: true; data: T } | { ok: false; pesan: string };
+
+export type HasilMuat<T> =
+  | { ok: true; data: T }
+  | { ok: false; pesan: string };
 
 function keTanggal(nilai: unknown): Date | undefined {
   if (!nilai) return undefined;
@@ -60,10 +59,16 @@ function keTanggal(nilai: unknown): Date | undefined {
 
   const kandidat = nilai as { toDate?: () => Date };
 
-  return typeof kandidat.toDate === 'function' ? kandidat.toDate() : undefined;
+  return typeof kandidat.toDate === 'function'
+    ? kandidat.toDate()
+    : undefined;
 }
 
-function keIzin(sesiId: string, id: string, data: IzinFirestore): Izin {
+function keIzin(
+  sesiId: string,
+  id: string,
+  data: IzinFirestore,
+): Izin {
   return {
     id,
     sesiId,
@@ -80,16 +85,21 @@ function keIzin(sesiId: string, id: string, data: IzinFirestore): Izin {
 }
 
 export function rujukanIzinSesi(db: Firestore, sesiId: string) {
-  return collection(db, 'sesi', sesiId, 'izin').withConverter(izinConverter);
+  return collection(db, 'sesi', sesiId, 'izin')
+    .withConverter(izinConverter);
 }
 
-function rujukanIzinPraktikan(db: Firestore, sesiId: string, praktikanId: string) {
-  return doc(db, 'sesi', sesiId, 'izin', praktikanId).withConverter(izinConverter);
+function rujukanIzinPraktikan(
+  db: Firestore,
+  sesiId: string,
+  praktikanId: string,
+) {
+  return doc(db, 'sesi', sesiId, 'izin', praktikanId)
+    .withConverter(izinConverter);
 }
 
 /**
- * Mendengarkan seluruh izin pada satu sesi. Mengembalikan fungsi pembersih;
- * pemanggil WAJIB memanggilnya di cleanup `useEffect` (sprint-2 bagian 8.4).
+ * Mendengarkan seluruh izin pada satu sesi.
  */
 export function dengarkanIzinSesi(
   db: Firestore,
@@ -105,13 +115,17 @@ export function dengarkanIzinSesi(
 
       onData({ ok: true, data });
     },
-    (galat) => onData({ ok: false, pesan: pesanDariGalat(galat) }),
+    (galat) => {
+      onData({
+        ok: false,
+        pesan: pesanDariGalat(galat),
+      });
+    },
   );
 }
 
 /**
- * Mendengarkan izin milik satu praktikan lintas sesi. `sesiIds` dibatasi
- * pemanggil supaya jumlah listener tetap terkendali (sprint-2 bagian 8.4).
+ * Mendengarkan izin milik satu praktikan lintas sesi.
  */
 export function dengarkanIzinSaya(
   db: Firestore,
@@ -123,7 +137,12 @@ export function dengarkanIzinSaya(
   let gagal = false;
 
   const kirim = () => {
-    if (!gagal) onData({ ok: true, data: [...terkumpul.values()] });
+    if (!gagal) {
+      onData({
+        ok: true,
+        data: [...terkumpul.values()],
+      });
+    }
   };
 
   const pembersih = sesiIds.map((sesiId) =>
@@ -131,7 +150,10 @@ export function dengarkanIzinSaya(
       rujukanIzinPraktikan(db, sesiId, praktikanId),
       (snapshot) => {
         if (snapshot.exists()) {
-          terkumpul.set(sesiId, keIzin(sesiId, snapshot.id, snapshot.data()));
+          terkumpul.set(
+            sesiId,
+            keIzin(sesiId, snapshot.id, snapshot.data()),
+          );
         } else {
           terkumpul.delete(sesiId);
         }
@@ -140,22 +162,22 @@ export function dengarkanIzinSaya(
       },
       (galat) => {
         gagal = true;
-        onData({ ok: false, pesan: pesanDariGalat(galat) });
+        onData({
+          ok: false,
+          pesan: pesanDariGalat(galat),
+        });
       },
     ),
   );
 
-  return () => pembersih.forEach((bersihkan) => bersihkan());
+  return () => {
+    pembersih.forEach((bersihkan) => bersihkan());
+  };
 }
 
 /**
- * Menyimpan pengajuan baru. ID dokumen = uid praktikan, sehingga pengajuan
- * kedua pada sesi yang sama menimpa jalur yang sama dan ditolak di sini
- * (AC US-09 nomor 3).
- *
- * Cek keberadaan dan penulisan dilakukan dalam satu transaksi. Pola getDoc lalu
- * setDoc tanpa transaksi membuka celah: dua pengajuan bersamaan sama-sama
- * membaca "belum ada", lalu saling menimpa.
+ * Menyimpan pengajuan izin baru.
+ * ID dokumen menggunakan UID praktikan.
  */
 export async function ajukanIzin({
   db,
@@ -173,47 +195,74 @@ export async function ajukanIzin({
   if (!validasi.ok) return validasi;
 
   try {
-    const rujukan = doc(db, 'sesi', sesiId, 'izin', praktikanId);
+    const rujukan = doc(
+      db,
+      'sesi',
+      sesiId,
+      'izin',
+      praktikanId,
+    );
 
-    const sudahAda = await runTransaction(db, async (transaksi) => {
-      const lama = await transaksi.get(rujukan);
+    const sudahAda = await runTransaction(
+      db,
+      async (transaksi) => {
+        const lama = await transaksi.get(rujukan);
 
-      if (lama.exists()) return true;
+        if (lama.exists()) return true;
 
-      const dokumen: IzinDokumen = {
-        praktikanId,
-        alasan: alasan.trim(),
-        status: 'menunggu',
-        klasifikasiStatus: 'menunggu',
-        dibuatPada: serverTimestamp() as unknown as Date,
-      };
+        const dokumen: IzinDokumen = {
+          praktikanId,
+          alasan: alasan.trim(),
+          status: 'menunggu',
+          klasifikasiStatus: 'menunggu',
+          dibuatPada: serverTimestamp() as unknown as Date,
+        };
 
-      transaksi.set(rujukan, dokumen);
+        transaksi.set(rujukan, dokumen);
 
-      return false;
-    });
+        return false;
+      },
+    );
 
     if (sudahAda) {
-      return { ok: false, pesan: PESAN_IZIN.pengajuanGanda };
+      return {
+        ok: false,
+        pesan: PESAN_IZIN.pengajuanGanda,
+      };
     }
 
-    return { ok: true, pesan: 'Pengajuan izin terkirim' };
+    return {
+      ok: true,
+      pesan: 'Pengajuan izin terkirim',
+    };
   } catch (galat) {
-    // Transaksi bisa gagal karena dokumen lebih dulu dibuat proses lain.
     if ((galat as { code?: string })?.code === 'already-exists') {
-      return { ok: false, pesan: PESAN_IZIN.pengajuanGanda };
+      return {
+        ok: false,
+        pesan: PESAN_IZIN.pengajuanGanda,
+      };
     }
 
-    return { ok: false, pesan: pesanDariGalat(galat, PESAN_IZIN.gagalSimpan) };
+    return {
+      ok: false,
+      pesan: pesanDariGalat(
+        galat,
+        PESAN_IZIN.gagalSimpan,
+      ),
+    };
   }
 }
 
 /**
- * Menyimpan keputusan asisten. Hanya untuk pengajuan berstatus `menunggu`;
- * field yang ditulis dibatasi pada tiga field keputusan (AC US-11 nomor 3).
+ * Menyimpan keputusan Asprak.
  *
- * Pemeriksaan status dan penulisan berada dalam satu transaksi, supaya dua
- * asisten yang memutuskan bersamaan tidak saling menimpa keputusan.
+ * Jika disetujui:
+ * - Status dokumen izin menjadi disetujui.
+ * - Jika belum ada dokumen presensi, dibuat status excused-absence.
+ * - Jika sudah ada dokumen presensi, status kehadiran dipertahankan.
+ *
+ * Jika ditolak:
+ * - Hanya dokumen izin yang diperbarui.
  */
 export async function putuskanIzin({
   db,
@@ -229,49 +278,98 @@ export async function putuskanIzin({
   asistenId: string;
 }): Promise<{ ok: boolean; pesan: string }> {
   try {
-    const rujukan = doc(db, 'sesi', sesiId, 'izin', praktikanId);
+    const rujukanIzin = doc(
+      db,
+      'sesi',
+      sesiId,
+      'izin',
+      praktikanId,
+    );
 
-    const hasil = await runTransaction(db, async (transaksi) => {
-      const sekarang = await transaksi.get(rujukan);
+    const rujukanPresensi = doc(
+      db,
+      'sesi',
+      sesiId,
+      'presensi',
+      praktikanId,
+    );
 
-      if (!sekarang.exists()) {
-        return PESAN_IZIN.izinTidakDitemukan;
-      }
+    const hasil = await runTransaction(
+      db,
+      async (transaksi) => {
+        // Semua pembacaan dilakukan sebelum penulisan.
+        const [sekarang, presensi] = await Promise.all([
+          transaksi.get(rujukanIzin),
+          transaksi.get(rujukanPresensi),
+        ]);
 
-      const data = sekarang.data() as { status?: StatusIzin };
-      const boleh = bolehDiputuskan(data.status ?? 'menunggu');
+        if (!sekarang.exists()) {
+          return PESAN_IZIN.izinTidakDitemukan;
+        }
 
-      if (!boleh.ok) return boleh.pesan;
+        const data = sekarang.data() as {
+          status?: StatusIzin;
+        };
 
-      transaksi.update(rujukan, {
-        status: keputusan,
-        diputuskanPada: serverTimestamp(),
-        diputuskanOleh: asistenId,
-      });
+        const boleh = bolehDiputuskan(
+          data.status ?? 'menunggu',
+        );
 
-      return undefined;
-    });
+        if (!boleh.ok) {
+          return boleh.pesan;
+        }
+
+        // Perbarui keputusan izin.
+        transaksi.update(rujukanIzin, {
+          status: keputusan,
+          diputuskanPada: serverTimestamp(),
+          diputuskanOleh: asistenId,
+        });
+
+        // Jika disetujui dan belum ada presensi, tandai sebagai izin.
+        if (keputusan === 'disetujui' && !presensi.exists()) {
+          transaksi.set(
+            rujukanPresensi,
+            {
+              praktikanId,
+              statusKehadiran: 'excused-absence',
+            },
+            { merge: true },
+          );
+        }
+
+        return undefined;
+      },
+    );
 
     if (hasil) {
-      return { ok: false, pesan: hasil };
+      return {
+        ok: false,
+        pesan: hasil,
+      };
     }
 
     return {
       ok: true,
-      pesan: keputusan === 'disetujui' ? 'Pengajuan izin disetujui' : 'Pengajuan izin ditolak',
+      pesan:
+        keputusan === 'disetujui'
+          ? 'Pengajuan izin disetujui'
+          : 'Pengajuan izin ditolak',
     };
   } catch (galat) {
-    return { ok: false, pesan: pesanDariGalat(galat, PESAN_IZIN.gagalPutuskan) };
+    return {
+      ok: false,
+      pesan: pesanDariGalat(
+        galat,
+        PESAN_IZIN.gagalPutuskan,
+      ),
+    };
   }
 }
 
 /**
- * Menulis hasil klasifikasi AI. Tidak pernah menyentuh `status`, karena hasil
- * AI hanya informasi pendukung (AC US-10 nomor 5).
- *
- * Saat klasifikasi gagal, `kategoriAi` lama dihapus. Tanpa itu badge akan
- * menampilkan kategori dari percobaan sebelumnya bersama status `gagal`, sehingga
- * kategori basi terbaca sebagai hasil yang masih berlaku.
+ * Menyimpan hasil klasifikasi AI.
+ * AI hanya menjadi informasi pendukung dan tidak mengubah status izin.
  */
 export async function simpanHasilKlasifikasi({
   db,
@@ -287,11 +385,14 @@ export async function simpanHasilKlasifikasi({
   klasifikasiStatus: KlasifikasiStatus;
 }): Promise<{ ok: boolean; pesan: string }> {
   try {
-    await updateDoc(doc(db, 'sesi', sesiId, 'izin', praktikanId), {
-      klasifikasiStatus,
-      kategoriAi: kategoriAi ?? deleteField(),
-      diprosesPada: serverTimestamp(),
-    });
+    await updateDoc(
+      doc(db, 'sesi', sesiId, 'izin', praktikanId),
+      {
+        klasifikasiStatus,
+        kategoriAi: kategoriAi ?? deleteField(),
+        diprosesPada: serverTimestamp(),
+      },
+    );
 
     return {
       ok: true,
@@ -301,19 +402,18 @@ export async function simpanHasilKlasifikasi({
           : 'Klasifikasi AI gagal',
     };
   } catch (galat) {
-    return { ok: false, pesan: pesanDariGalat(galat, PESAN_IZIN.gagalKlasifikasi) };
+    return {
+      ok: false,
+      pesan: pesanDariGalat(
+        galat,
+        PESAN_IZIN.gagalKlasifikasi,
+      ),
+    };
   }
 }
 
 /**
- * Mengulang klasifikasi untuk pengajuan yang SUDAH tersimpan.
- *
- * `alasan` selalu dibaca dari dokumen, bukan dari state form. Kalau layar
- * mengirim teks yang sedang diketik, hasil AI bisa mengklasifikasi teks yang
- * berbeda dari isi pengajuan, dan `simpanHasilKlasifikasi` akan menimpanya.
- *
- * Tidak memanggil `ajukanIzin`, jadi tidak memicu penolakan duplikat dan tidak
- * menyentuh alasan.
+ * Mengulang klasifikasi untuk pengajuan yang sudah tersimpan.
  */
 export async function klasifikasiUlangIzin({
   db,
@@ -325,20 +425,30 @@ export async function klasifikasiUlangIzin({
   praktikanId: string;
 }): Promise<HasilKlasifikasi> {
   try {
-    const dokumen = await getDoc(doc(db, 'sesi', sesiId, 'izin', praktikanId));
+    const dokumen = await getDoc(
+      doc(db, 'sesi', sesiId, 'izin', praktikanId),
+    );
 
     if (!dokumen.exists()) {
-      return { ok: false, pesan: PESAN_IZIN.izinTidakDitemukan };
+      return {
+        ok: false,
+        pesan: PESAN_IZIN.izinTidakDitemukan,
+      };
     }
 
     const data = dokumen.data() as IzinDokumen;
+
     const boleh = bolehDiklasifikasiUlang(data.status);
 
     if (!boleh.ok) {
-      return { ok: false, pesan: boleh.pesan };
+      return {
+        ok: false,
+        pesan: boleh.pesan,
+      };
     }
 
     const hasil = await klasifikasiAlasan(data.alasan);
+
     const simpan = await simpanHasilKlasifikasi({
       db,
       sesiId,
@@ -348,11 +458,20 @@ export async function klasifikasiUlangIzin({
     });
 
     if (!simpan.ok) {
-      return { ok: false, pesan: simpan.pesan };
+      return {
+        ok: false,
+        pesan: simpan.pesan,
+      };
     }
 
     return hasil;
   } catch (galat) {
-    return { ok: false, pesan: pesanDariGalat(galat, PESAN_IZIN.gagalKlasifikasi) };
+    return {
+      ok: false,
+      pesan: pesanDariGalat(
+        galat,
+        PESAN_IZIN.gagalKlasifikasi,
+      ),
+    };
   }
 }
