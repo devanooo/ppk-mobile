@@ -1753,3 +1753,292 @@ export async function tugaskanAsprakMassal({
     return { ok: false, pesan: pesanGalatKelas(galat) };
   }
 }
+
+// =========================================================
+// PERPINDAHAN ANGGOTA ANTARKELAS OLEH ASLAB (TAHAP 6 / DHR-08)
+// =========================================================
+
+/** Memindahkan seorang praktikan antarkelas pada mata kuliah yang sama secara atomik. */
+export async function pindahkanPraktikanAntarKelas({
+  db,
+  dariKelasId,
+  keKelasId,
+  praktikanUid,
+}: {
+  db: Firestore;
+  dariKelasId: string;
+  keKelasId: string;
+  praktikanUid: string;
+}): Promise<HasilAksi> {
+  const dariId = dariKelasId.trim();
+  const keId = keKelasId.trim();
+  const uid = praktikanUid.trim();
+
+  if (!dariId || !keId || !uid) {
+    return {
+      ok: false,
+      pesan: 'Kelas asal, kelas tujuan, dan praktikan wajib dipilih',
+    };
+  }
+
+  if (dariId === keId) {
+    return {
+      ok: false,
+      pesan: 'Kelas asal dan kelas tujuan tidak boleh sama',
+    };
+  }
+
+  try {
+    await runTransaction(db, async (transaksi) => {
+      const refAsal = doc(db, 'kelas', dariId).withConverter(kelasConverter);
+      const refTujuan = doc(db, 'kelas', keId).withConverter(kelasConverter);
+
+      const [snapAsal, snapTujuan] = await Promise.all([
+        transaksi.get(refAsal),
+        transaksi.get(refTujuan),
+      ]);
+
+      if (!snapAsal.exists() || !snapTujuan.exists()) {
+        throw new Error('KELAS_TIDAK_DITEMUKAN');
+      }
+
+      const dataAsal = snapAsal.data();
+      const dataTujuan = snapTujuan.data();
+
+      if (dataAsal.mataKuliahId !== dataTujuan.mataKuliahId) {
+        throw new Error('MATKUL_TIDAK_SAMA');
+      }
+
+      if (!dataAsal.pesertaIds.includes(uid)) {
+        throw new Error('PRAKTIKAN_TIDAK_DI_ASAL');
+      }
+
+      if (dataTujuan.pesertaIds.includes(uid)) {
+        throw new Error('PRAKTIKAN_SUDAH_DI_TUJUAN');
+      }
+
+      transaksi.update(refAsal, {
+        pesertaIds: arrayRemove(uid),
+      });
+      transaksi.update(refTujuan, {
+        pesertaIds: arrayUnion(uid),
+      });
+    });
+
+    return {
+      ok: true,
+      pesan: 'Praktikan berhasil dipindahkan ke kelas tujuan',
+    };
+  } catch (galat) {
+    if (galat instanceof Error) {
+      if (galat.message === 'KELAS_TIDAK_DITEMUKAN') {
+        return { ok: false, pesan: 'Kelas asal atau tujuan tidak ditemukan' };
+      }
+      if (galat.message === 'MATKUL_TIDAK_SAMA') {
+        return {
+          ok: false,
+          pesan: 'Perpindahan hanya diperbolehkan pada mata kuliah yang sama',
+        };
+      }
+      if (galat.message === 'PRAKTIKAN_TIDAK_DI_ASAL') {
+        return {
+          ok: false,
+          pesan: 'Praktikan tidak terdaftar di kelas asal',
+        };
+      }
+      if (galat.message === 'PRAKTIKAN_SUDAH_DI_TUJUAN') {
+        return {
+          ok: false,
+          pesan: 'Praktikan sudah terdaftar di kelas tujuan',
+        };
+      }
+    }
+    return { ok: false, pesan: pesanGalatKelas(galat) };
+  }
+}
+
+/** Memindahkan seorang Asprak aktif antarkelas pada mata kuliah yang sama secara atomik. */
+export async function pindahkanAsprakAntarKelas({
+  db,
+  dariKelasId,
+  keKelasId,
+  asprakUid,
+}: {
+  db: Firestore;
+  dariKelasId: string;
+  keKelasId: string;
+  asprakUid: string;
+}): Promise<HasilAksi> {
+  const dariId = dariKelasId.trim();
+  const keId = keKelasId.trim();
+  const uid = asprakUid.trim();
+
+  if (!dariId || !keId || !uid) {
+    return {
+      ok: false,
+      pesan: 'Kelas asal, kelas tujuan, dan Asprak wajib dipilih',
+    };
+  }
+
+  if (dariId === keId) {
+    return {
+      ok: false,
+      pesan: 'Kelas asal dan kelas tujuan tidak boleh sama',
+    };
+  }
+
+  try {
+    const [snapAktifTujuan, snapAktifAsal] = await Promise.all([
+      getDocs(
+        query(
+          collection(db, 'kelas', keId, 'penugasanAsprak'),
+          where('status', '==', 'aktif'),
+        ),
+      ),
+      getDocs(
+        query(
+          collection(db, 'kelas', dariId, 'penugasanAsprak'),
+          where('status', '==', 'aktif'),
+        ),
+      ),
+    ]);
+
+    if (snapAktifTujuan.docs.some((dok) => dok.id === uid)) {
+      return {
+        ok: false,
+        pesan: 'Asprak sudah aktif bertugas di kelas tujuan',
+      };
+    }
+
+    if (snapAktifTujuan.size >= MAKS_ASPRAK_PER_KELAS) {
+      return {
+        ok: false,
+        pesan: `Kelas tujuan sudah memiliki maksimal ${MAKS_ASPRAK_PER_KELAS} Asprak aktif`,
+      };
+    }
+
+    const urutanTerpakai = new Set(
+      snapAktifTujuan.docs.map((dok) => dok.data().urutan as number),
+    );
+    const urutanTersedia: 1 | 2 = urutanTerpakai.has(1) ? 2 : 1;
+    const asprakPenggantiAsal = snapAktifAsal.docs.find((dok) => dok.id !== uid);
+
+    await runTransaction(db, async (transaksi) => {
+      const refKelasAsal = doc(db, 'kelas', dariId).withConverter(kelasConverter);
+      const refKelasTujuan = doc(db, 'kelas', keId).withConverter(kelasConverter);
+      const refPenugasanAsal = doc(
+        db,
+        'kelas',
+        dariId,
+        'penugasanAsprak',
+        uid,
+      );
+      const refPenugasanTujuan = doc(
+        db,
+        'kelas',
+        keId,
+        'penugasanAsprak',
+        uid,
+      );
+
+      const [
+        snapKelasAsal,
+        snapKelasTujuan,
+        snapPenugasanAsal,
+        snapPenugasanTujuan,
+      ] = await Promise.all([
+        transaksi.get(refKelasAsal),
+        transaksi.get(refKelasTujuan),
+        transaksi.get(refPenugasanAsal),
+        transaksi.get(refPenugasanTujuan),
+      ]);
+
+      if (!snapKelasAsal.exists() || !snapKelasTujuan.exists()) {
+        throw new Error('KELAS_TIDAK_DITEMUKAN');
+      }
+
+      if (
+        snapKelasAsal.data().mataKuliahId !==
+        snapKelasTujuan.data().mataKuliahId
+      ) {
+        throw new Error('MATKUL_TIDAK_SAMA');
+      }
+
+      if (
+        !snapPenugasanAsal.exists() ||
+        snapPenugasanAsal.data()?.status !== 'aktif'
+      ) {
+        throw new Error('ASPRAK_TIDAK_AKTIF_ASAL');
+      }
+
+      if (
+        snapPenugasanTujuan.exists() &&
+        snapPenugasanTujuan.data()?.status === 'aktif'
+      ) {
+        throw new Error('SUDAH_AKTIF_TUJUAN');
+      }
+
+      transaksi.update(refPenugasanAsal, {
+        status: 'nonaktif',
+        diperbaruiPada: serverTimestamp(),
+        dinonaktifkanPada: serverTimestamp(),
+      });
+
+      if (snapKelasAsal.data().asistenId === uid) {
+        transaksi.update(refKelasAsal, {
+          asistenId: asprakPenggantiAsal?.id ?? '',
+        });
+      }
+
+      if (snapPenugasanTujuan.exists()) {
+        transaksi.update(refPenugasanTujuan, {
+          status: 'aktif',
+          diperbaruiPada: serverTimestamp(),
+        });
+      } else {
+        transaksi.set(refPenugasanTujuan, {
+          asprakId: uid,
+          uid,
+          kelasId: keId,
+          status: 'aktif',
+          urutan: urutanTersedia,
+          dibuatPada: serverTimestamp(),
+        });
+      }
+
+      if (!snapKelasTujuan.data().asistenId || urutanTersedia === 1) {
+        transaksi.update(refKelasTujuan, { asistenId: uid });
+      }
+    });
+
+    return {
+      ok: true,
+      pesan: 'Asprak berhasil dipindahkan ke kelas tujuan',
+    };
+  } catch (galat) {
+    if (galat instanceof Error) {
+      if (galat.message === 'KELAS_TIDAK_DITEMUKAN') {
+        return { ok: false, pesan: 'Kelas asal atau tujuan tidak ditemukan' };
+      }
+      if (galat.message === 'MATKUL_TIDAK_SAMA') {
+        return {
+          ok: false,
+          pesan: 'Perpindahan hanya diperbolehkan pada mata kuliah yang sama',
+        };
+      }
+      if (galat.message === 'ASPRAK_TIDAK_AKTIF_ASAL') {
+        return {
+          ok: false,
+          pesan: 'Asprak tidak berstatus aktif di kelas asal',
+        };
+      }
+      if (galat.message === 'SUDAH_AKTIF_TUJUAN') {
+        return {
+          ok: false,
+          pesan: 'Asprak sudah aktif bertugas di kelas tujuan',
+        };
+      }
+    }
+    return { ok: false, pesan: pesanGalatKelas(galat) };
+  }
+}
