@@ -1,18 +1,18 @@
-// Pemeriksaan otomatis pemetaan respons AI di sisi server (DVN-19, DVN-22).
+// Pemeriksaan otomatis analisis sentimen AI di sisi server (DVN-19, DVN-21, DVN-22).
 //
 // Jalankan: node server/ai.assert.mjs
 //
-// Tanpa Firebase, tanpa jaringan. Hanya pengambilan kategori dan pemetaan
-// kegagalan.
+// Tanpa Firebase, tanpa jaringan. Memakai `model-edom.json` dan `sentiment.js`
+// secara langsung.
 
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 
 const {
-  KATEGORI_IZIN_SERVER,
-  ambilKategori,
-  petakanStatusAi,
+  LABEL_SENTIMEN,
+  PESAN_AI_SERVER,
+  analisisSentimenIzin,
 } = require('./lib/ai.js');
 
 let jumlah = 0;
@@ -22,59 +22,55 @@ function pastikan(kondisi, pesan) {
   if (!kondisi) throw new Error(`GAGAL: ${pesan}`);
 }
 
-// --- Kategori resmi Sprint 4: izin, alpha, sakit ---
-pastikan(KATEGORI_IZIN_SERVER.includes('izin'), 'izin terdaftar');
-pastikan(KATEGORI_IZIN_SERVER.includes('alpha'), 'alpha terdaftar');
-pastikan(KATEGORI_IZIN_SERVER.includes('sakit'), 'sakit terdaftar');
-pastikan(KATEGORI_IZIN_SERVER.length === 3, 'tepat tiga kategori');
+// --- Label sentimen model ---
+pastikan(LABEL_SENTIMEN.includes('negatif'), 'negatif terdaftar');
+pastikan(LABEL_SENTIMEN.includes('netral'), 'netral terdaftar');
+pastikan(LABEL_SENTIMEN.includes('positif'), 'positif terdaftar');
+pastikan(LABEL_SENTIMEN.length === 3, 'tepat tiga label sentimen');
 
-// --- Pengambilan kategori dari jawaban model ---
-// Bentuk kanonik.
-pastikan(ambilKategori('sakit') === 'sakit', 'kata bersih diterima');
-// Model sering menambahkan titik, kutip, atau spasi.
-pastikan(ambilKategori('Sakit.') === 'sakit', 'titik dan huruf besar dirapikan');
-pastikan(ambilKategori(' "alpha" ') === 'alpha', 'kutip dan spasi dirapikan');
-pastikan(ambilKategori('`izin`') === 'izin', 'backtick dirapikan');
-pastikan(ambilKategori('SAKIT\n') === 'sakit', 'baris baru dirapikan');
-
-// Jawaban yang menyebut kategori di dalam kalimat tetap dikenali.
-pastikan(
-  ambilKategori('Kategori: sakit.') === 'sakit',
-  'kategori dalam kalimat dikenali',
+// --- Inference lokal dengan model-edom.json ---
+let hasil = analisisSentimenIzin(
+  'Maaf pak saya tidak bisa masuk kelas karena sedang kurang enak badan dan perlu istirahat',
 );
-
-// Jawaban di luar daftar ditolak, bukan ditebak jadi 'lainnya'.
-pastikan(ambilKategori('males') === undefined, 'kategori asing ditolak');
-pastikan(ambilKategori('') === undefined, 'kosong ditolak');
-pastikan(ambilKategori(undefined) === undefined, 'undefined ditolak');
-pastikan(ambilKategori(null) === undefined, 'null ditolak');
-
-// --- Pemetaan status HTTP ke pesan kegagalan (DVN-22) ---
-// Kegagalan tidak boleh melempar; harus menghasilkan status yang bisa disimpan.
-let hasil = petakanStatusAi(200);
-pastikan(hasil.ok === true, '200 berhasil');
-
-hasil = petakanStatusAi(401);
-pastikan(hasil.ok === false && hasil.klasifikasiStatus === 'gagal', '401 gagal');
-pastikan(hasil.pesan.length > 0, '401 punya pesan');
-
-hasil = petakanStatusAi(403);
-pastikan(hasil.ok === false && hasil.klasifikasiStatus === 'gagal', '403 gagal');
-
-hasil = petakanStatusAi(429);
-pastikan(hasil.ok === false && hasil.klasifikasiStatus === 'gagal', '429 gagal');
+pastikan(hasil.ok === true, 'kalimat indonesia diprediksi');
+pastikan(hasil.klasifikasiStatus === 'selesai', 'status selesai saat berhasil');
 pastikan(
-  hasil.pesan.toLowerCase().includes('kuota') ||
-    hasil.pesan.toLowerCase().includes('coba'),
-  '429 menjelaskan kuota atau minta coba lagi',
+  LABEL_SENTIMEN.includes(hasil.hasilAnalisisAi.label),
+  'label termasuk daftar sentimen',
 );
+pastikan(typeof hasil.hasilAnalisisAi.skor === 'number', 'skor berupa angka');
+pastikan(
+  typeof hasil.hasilAnalisisAi.ringkasan === 'string' &&
+    hasil.hasilAnalisisAi.ringkasan.length > 0,
+  'ringkasan terisi',
+);
+pastikan(hasil.hasilAnalisisAi.model === 'LinearSVC', 'nama model LinearSVC');
 
-hasil = petakanStatusAi(500);
-pastikan(hasil.ok === false && hasil.klasifikasiStatus === 'gagal', '500 gagal');
+// Kalimat positif dari kosakata model.
+hasil = analisisSentimenIzin('Alhamdulillah pembelajaran mudah dipahami dan sangat baik');
+pastikan(hasil.ok === true, 'kalimat positif diprediksi');
+pastikan(hasil.hasilAnalisisAi.label === 'positif', 'kalimat baik bernilai positif');
 
-// Timeout juga kegagalan yang tersimpan, bukan pengecualian.
-hasil = petakanStatusAi(0, true);
-pastikan(hasil.ok === false && hasil.klasifikasiStatus === 'gagal', 'timeout gagal');
-pastikan(hasil.pesan.length > 0, 'timeout punya pesan');
+// Kalimat negatif dari kosakata model.
+hasil = analisisSentimenIzin('Dosen sering terlambat dan penjelasan kurang jelas');
+pastikan(hasil.ok === true, 'kalimat negatif diprediksi');
+pastikan(hasil.hasilAnalisisAi.label === 'negatif', 'kalimat keluhan bernilai negatif');
+
+// --- Penanganan input kosong dan kosakata tidak dikenal (DVN-22) ---
+hasil = analisisSentimenIzin('');
+pastikan(hasil.ok === false, 'kosong mengembalikan gagal');
+pastikan(hasil.klasifikasiStatus === 'gagal', 'kosong berstatus gagal');
+pastikan(hasil.pesan === PESAN_AI_SERVER.alasanKosong, 'pesan alasan kosong sesuai');
+
+hasil = analisisSentimenIzin('   ');
+pastikan(hasil.ok === false && hasil.klasifikasiStatus === 'gagal', 'spasi saja gagal');
+
+hasil = analisisSentimenIzin('xyzzyxqwerty12345');
+pastikan(hasil.ok === false, 'kosakata asing tidak melempar error');
+pastikan(hasil.klasifikasiStatus === 'gagal', 'kosakata asing berstatus gagal');
+pastikan(
+  hasil.pesan === PESAN_AI_SERVER.kosakataTidakDikenal,
+  'pesan kosakata asing sesuai',
+);
 
 console.log(`OK ${jumlah} pemeriksaan AI server`);

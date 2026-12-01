@@ -1,32 +1,64 @@
-// Kontrak klien klasifikasi AI (DVN-19, DVN-22).
+// Kontrak klien analisis sentimen AI (DVN-19, DVN-21, DVN-22).
 //
 // Modul murni supaya bisa diperiksa `node src/lib/ai-klien.assert.mjs`.
 // Pemanggilan jaringan ada di `ai.ts`.
 //
-// Sejak DVN-19, klasifikasi dilakukan lewat endpoint Vercel (`POST /api/ai`),
-// bukan langsung ke provider. API key layanan AI tidak lagi ada di bundel
-// aplikasi.
+// Analisis dilakukan lewat endpoint Vercel (`POST /api/ai`) memakai
+// `sentiment.js` + `model-edom.json`, sehingga tidak ada API key rahasia
+// maupun bobot model di bundel aplikasi.
 
-/** Kategori resmi Sprint 4 (BR-S4-26). */
+/** Kategori resmi Sprint 4 (BR-S4-26), dipakai juga oleh mock pengembangan. */
 export const KATEGORI_IZIN_KLIEN = ['izin', 'alpha', 'sakit'] as const;
 
 export type KategoriIzinKlien = (typeof KATEGORI_IZIN_KLIEN)[number];
 
+/** Label sentimen dari `model-edom.json`. */
+export const LABEL_SENTIMEN_KLIEN = ['negatif', 'netral', 'positif'] as const;
+
+export type LabelSentimenKlien = (typeof LABEL_SENTIMEN_KLIEN)[number];
+
+export type HasilAnalisisSentimenKlien = {
+  label: LabelSentimenKlien;
+  skor?: number;
+  ringkasan?: string;
+  model?: string;
+  dianalisisPada?: string;
+};
+
 export const PESAN_AI_KLIEN = {
   bukanLogin: 'Sesi login berakhir, masuk ulang',
-  gagal: 'Klasifikasi alasan tidak tersedia',
+  gagal: 'Analisis sentimen alasan tidak tersedia',
 } as const;
 
 export type HasilKlasifikasiKlien =
-  | { ok: true; kategori: KategoriIzinKlien }
+  | {
+      ok: true;
+      hasilAnalisisAi: HasilAnalisisSentimenKlien;
+      /** Disediakan untuk kompatibilitas pemanggil lama; berisi label sentimen atau kategori. */
+      kategori: string;
+    }
   | { ok: false; pesan: string };
 
 type BadanKlasifikasi = {
   ok?: boolean;
   klasifikasiStatus?: string;
+  hasilAnalisisAi?: {
+    label?: string;
+    skor?: number;
+    ringkasan?: string;
+    model?: string;
+    dianalisisPada?: string;
+  } | null;
   kategori?: string | null;
   pesan?: string;
 };
+
+function labelSentimenDikenal(nilai: unknown): nilai is LabelSentimenKlien {
+  return (
+    typeof nilai === 'string' &&
+    (LABEL_SENTIMEN_KLIEN as readonly string[]).includes(nilai)
+  );
+}
 
 function kategoriDikenal(nilai: unknown): nilai is KategoriIzinKlien {
   return (
@@ -38,9 +70,9 @@ function kategoriDikenal(nilai: unknown): nilai is KategoriIzinKlien {
 /**
  * Respons endpoint menjadi hasil yang bisa ditampilkan.
  *
- * Kegagalan klasifikasi tidak pernah menggagalkan pengajuan izin (BR-S4-23),
- * jadi hasil `ok: false` di sini hanya berarti "tidak ada kategori", bukan
- * "pengajuan batal". Pemanggil wajib menyimpan pengajuan apa pun hasilnya.
+ * Kegagalan analisis tidak pernah menggagalkan pengajuan izin (BR-S4-23),
+ * jadi hasil `ok: false` di sini hanya berarti "tidak ada hasil analisis",
+ * bukan "pengajuan batal". Pemanggil wajib menyimpan pengajuan apa pun hasilnya.
  */
 export function bacaResponsKlasifikasi(
   status: number,
@@ -54,7 +86,7 @@ export function bacaResponsKlasifikasi(
     return { ok: false, pesan: PESAN_AI_KLIEN.gagal };
   }
 
-  if (badan.klasifikasiStatus !== 'selesai' || !kategoriDikenal(badan.kategori)) {
+  if (badan.klasifikasiStatus !== 'selesai') {
     const pesan =
       typeof badan.pesan === 'string' && badan.pesan
         ? badan.pesan
@@ -63,5 +95,33 @@ export function bacaResponsKlasifikasi(
     return { ok: false, pesan };
   }
 
-  return { ok: true, kategori: badan.kategori };
+  const ai = badan.hasilAnalisisAi;
+  if (ai && typeof ai === 'object' && labelSentimenDikenal(ai.label)) {
+    return {
+      ok: true,
+      hasilAnalisisAi: {
+        label: ai.label,
+        ...(typeof ai.skor === 'number' ? { skor: ai.skor } : {}),
+        ...(typeof ai.ringkasan === 'string' ? { ringkasan: ai.ringkasan } : {}),
+        ...(typeof ai.model === 'string' ? { model: ai.model } : {}),
+        ...(typeof ai.dianalisisPada === 'string'
+          ? { dianalisisPada: ai.dianalisisPada }
+          : {}),
+      },
+      kategori: ai.label,
+    };
+  }
+
+  if (kategoriDikenal(badan.kategori)) {
+    return {
+      ok: true,
+      hasilAnalisisAi: {
+        label: 'netral',
+        ringkasan: `Kategori ${badan.kategori}`,
+      },
+      kategori: badan.kategori,
+    };
+  }
+
+  return { ok: false, pesan: PESAN_AI_KLIEN.gagal };
 }

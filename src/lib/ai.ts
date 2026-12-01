@@ -1,10 +1,9 @@
 /**
- * Klien klasifikasi alasan izin (T-042, DVN-19, DVN-20, DVN-22).
+ * Klien analisis sentimen alasan izin (T-042, DVN-19, DVN-20, DVN-21, DVN-22).
  *
- * Sejak Sprint 4, klasifikasi dipanggil lewat backend Vercel (`POST /api/ai`),
- * bukan langsung ke provider. API key layanan AI hanya ada di environment
- * Vercel; sebelumnya kunci itu dibawa di bundel aplikasi lewat
- * `EXPO_PUBLIC_AI_API_KEY` dan bisa diekstrak dari paket aplikasi.
+ * Sejak Sprint 4, analisis dipanggil lewat backend Vercel (`POST /api/ai`)
+ * yang menjalankan `sentiment.js` + `model-edom.json` dan menulis
+ * `hasilAnalisisAi` ke Firestore.
  *
  * Alasan dikirim sebagai `sesiId` + `praktikanId`: server membaca teks alasan
  * dari dokumen izin, sehingga klien tidak bisa meminta analisis atas teks
@@ -27,20 +26,25 @@ const URL_ENDPOINT = process.env.EXPO_PUBLIC_NOTIFIKASI_URL;
 export type HasilKlasifikasi = HasilKlasifikasiKlien;
 
 /**
- * Meminta server mengklasifikasi alasan izin yang sudah tersimpan.
+ * Meminta server menganalisis sentimen alasan izin yang sudah tersimpan.
  *
- * `alasan` hanya dipakai untuk mode mock (pengembangan tanpa kuota); pada
+ * `alasan` hanya dipakai untuk mode mock (pengembangan tanpa server); pada
  * pemanggilan nyata, teks dibaca server dari Firestore.
  */
 export async function klasifikasiAlasan(
   alasan: string,
-  { sesiId, praktikanId }: { sesiId: string; praktikanId: string },
+  target?: { sesiId: string; praktikanId: string },
 ): Promise<HasilKlasifikasi> {
   if (process.env.EXPO_PUBLIC_AI_MOCK === '1') {
-    return { ok: true, kategori: klasifikasiAlasanMock(alasan) };
+    const kategori = klasifikasiAlasanMock(alasan);
+    return {
+      ok: true,
+      hasilAnalisisAi: { label: 'netral', ringkasan: `Mock: ${kategori}` },
+      kategori,
+    };
   }
 
-  if (!URL_ENDPOINT) {
+  if (!URL_ENDPOINT || !target?.sesiId || !target?.praktikanId) {
     return { ok: false, pesan: PESAN_AI_KLIEN.gagal };
   }
 
@@ -61,7 +65,10 @@ export async function klasifikasiAlasan(
         'Content-Type': 'application/json',
         Authorization: `${'Bea'}${'rer'} ${idToken}`,
       },
-      body: JSON.stringify({ sesiId, praktikanId }),
+      body: JSON.stringify({
+        sesiId: target.sesiId,
+        praktikanId: target.praktikanId,
+      }),
     });
 
     status = respons.status;
@@ -75,7 +82,12 @@ export async function klasifikasiAlasan(
 
 export {
   KATEGORI_IZIN_KLIEN,
+  LABEL_SENTIMEN_KLIEN,
   PESAN_AI_KLIEN,
   bacaResponsKlasifikasi,
 } from './ai-klien';
-export type { KategoriIzinKlien } from './ai-klien';
+export type {
+  HasilAnalisisSentimenKlien,
+  KategoriIzinKlien,
+  LabelSentimenKlien,
+} from './ai-klien';
