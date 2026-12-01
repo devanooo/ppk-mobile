@@ -7,6 +7,8 @@
 import {
   PANJANG_NIM,
   PESAN_VALIDASI,
+  buatNamaKelasMatkul,
+  ekstrakKodeKelas,
   validasiJamSesi,
   validasiNim,
 } from './validasi.ts';
@@ -37,5 +39,23 @@ pastikan(!validasiJamSesi('7:00', '21:00').ok, 'jam tanpa 2 digit harus ditolak'
 pastikan(!validasiJamSesi('25:00', '21:00').ok, 'jam > 23 harus ditolak');
 pastikan(!validasiJamSesi('21:00', '07:00').ok, 'jam minimal >= maksimal harus ditolak');
 pastikan(!validasiJamSesi('12:00', '12:00').ok, 'jam minimal == maksimal harus ditolak');
+
+// Format nama kelas per mata kuliah tanpa duplikasi kata "Kelas".
+pastikan(
+  buatNamaKelasMatkul('Pemrograman Web', 'A') === 'Pemrograman Web - Kelas A',
+  'kode singkat harus membentuk "{Matkul} - Kelas {Kode}"',
+);
+pastikan(
+  buatNamaKelasMatkul('Pemrograman Web', 'Kelas B') === 'Pemrograman Web - Kelas B',
+  'input yang sudah diawali "Kelas " tidak boleh menduplikasi kata Kelas',
+);
+pastikan(
+  buatNamaKelasMatkul('', 'A') === '',
+  'nama matkul kosong harus menghasilkan string kosong',
+);
+pastikan(
+  ekstrakKodeKelas('Pemrograman Web - Kelas A', 'Pemrograman Web') === 'Kelas A',
+  'ekstrakKodeKelas harus mengembalikan bagian kelas',
+);
 
 console.log(`OK ${jumlah} pemeriksaan validasi`);

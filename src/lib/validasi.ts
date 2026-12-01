@@ -85,3 +85,46 @@ export function validasiJamSesi(
 
   return { ok: true };
 }
+
+/**
+ * Membentuk nama kelas praktikum yang konsisten: "{Nama Matkul} - Kelas {Kode}"
+ * tanpa menduplikasi kata "Kelas" bila sudah diawali "Kelas ".
+ */
+export function buatNamaKelasMatkul(
+  namaMatkul: string,
+  namaKelas: string,
+): string {
+  const matkulBersih = namaMatkul.trim();
+  const kelasBersih = namaKelas.trim();
+
+  if (!matkulBersih || !kelasBersih) {
+    return '';
+  }
+
+  const labelKelas = /^kelas\s+/i.test(kelasBersih)
+    ? kelasBersih
+    : `Kelas ${kelasBersih}`;
+
+  return `${matkulBersih} - ${labelKelas}`;
+}
+
+/**
+ * Mengambil bagian nama/kode kelas dari nama kelas gabungan untuk form edit.
+ */
+export function ekstrakKodeKelas(
+  namaLengkap: string,
+  namaMatkul: string,
+): string {
+  const penuh = namaLengkap.trim();
+  const matkul = namaMatkul.trim();
+
+  if (!penuh) return '';
+  if (!matkul) return penuh;
+
+  const awalan = `${matkul} - `;
+  if (penuh.toLowerCase().startsWith(awalan.toLowerCase())) {
+    return penuh.slice(awalan.length).trim();
+  }
+
+  return penuh;
+}
