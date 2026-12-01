@@ -34,9 +34,11 @@ import {
 
 import { KerangkaTabAslab } from './kerangka-tab-aslab';
 import { PanelBulkCsv } from './panel-bulk-csv';
+import { PilihDropdownCari } from './pilih-dropdown-cari';
 
 type SubTabDistribusi = 'praktikan' | 'asprak' | 'pindah';
 type ModeSubTab = 'kelola' | 'single' | 'bulk';
+type JenisPindah = 'praktikan' | 'asprak';
 
 type AnggotaDihapus = {
   jenis: 'praktikan' | 'asprak';
@@ -78,6 +80,22 @@ type DistribusiAslabScreenProps = {
   onSimpanBulkAsprak: (
     baris: BarisReviewBulk<PayloadBulkAsprak>[],
   ) => Promise<HasilAksi>;
+  kelasAsalPindahId: string;
+  onPilihKelasAsalPindah: (kelasId: string) => void;
+  daftarPesertaPindah: ProfilAnggotaKelas[];
+  statusPesertaPindah: 'memuat' | 'siap' | 'gagal';
+  pesanGalatPesertaPindah?: string;
+  onCobaLagiPesertaPindah: () => void;
+  onPindahkanPraktikan: (
+    dariKelasId: string,
+    keKelasId: string,
+    praktikanUid: string,
+  ) => Promise<HasilAksi>;
+  onPindahkanAsprak: (
+    dariKelasId: string,
+    keKelasId: string,
+    asprakUid: string,
+  ) => Promise<HasilAksi>;
 };
 
 export function DistribusiAslabScreen({
@@ -104,6 +122,14 @@ export function DistribusiAslabScreen({
   onTugaskanAsprak,
   onCabutAsprak,
   onSimpanBulkAsprak,
+  kelasAsalPindahId,
+  onPilihKelasAsalPindah,
+  daftarPesertaPindah,
+  statusPesertaPindah,
+  pesanGalatPesertaPindah,
+  onCobaLagiPesertaPindah,
+  onPindahkanPraktikan,
+  onPindahkanAsprak,
 }: DistribusiAslabScreenProps) {
   const tema = useTheme();
 
@@ -119,6 +145,11 @@ export function DistribusiAslabScreen({
     Record<string, boolean>
   >({});
   const [asprakUidDipilih, setAsprakUidDipilih] = useState('');
+
+  const [jenisPindah, setJenisPindah] = useState<JenisPindah>('praktikan');
+  const [keKelasIdPindah, setKeKelasIdPindah] = useState('');
+  const [anggotaPindahUid, setAnggotaPindahUid] = useState('');
+  const [konfirmasiPindah, setKonfirmasiPindah] = useState(false);
 
   const [menyimpan, setMenyimpan] = useState(false);
   const [anggotaDihapus, setAnggotaDihapus] = useState<AnggotaDihapus | null>(
@@ -215,6 +246,103 @@ export function DistribusiAslabScreen({
     kandidatAsprakTersedia.find((item) => item.uid === asprakUidDipilih) ??
     kandidatAsprakTersedia[0];
 
+  const kelasAsalPindah =
+    daftarKelas.find((k) => k.id === kelasAsalPindahId) ?? daftarKelas[0];
+
+  const opsiKelasAsalPindah = useMemo(
+    () =>
+      daftarKelas.map((item) => ({
+        nilai: item.id,
+        label: item.nama,
+        sublabel: `Lab: ${item.lab}`,
+      })),
+    [daftarKelas],
+  );
+
+  const daftarKelasTujuanPindah = useMemo(() => {
+    if (!kelasAsalPindah) return [];
+    return daftarKelas.filter(
+      (item) =>
+        item.id !== kelasAsalPindah.id &&
+        item.mataKuliahId === kelasAsalPindah.mataKuliahId,
+    );
+  }, [daftarKelas, kelasAsalPindah]);
+
+  const kelasTujuanPindah =
+    daftarKelasTujuanPindah.find((k) => k.id === keKelasIdPindah) ??
+    daftarKelasTujuanPindah[0];
+
+  const opsiKelasTujuanPindah = useMemo(
+    () =>
+      daftarKelasTujuanPindah.map((item) => {
+        if (jenisPindah === 'asprak') {
+          const jumlah = (penugasanByKelas[item.id] ?? []).length;
+          return {
+            nilai: item.id,
+            label: item.nama,
+            sublabel: `Lab: ${item.lab} · ${jumlah}/${MAKS_ASPRAK_PER_KELAS} Aktif`,
+          };
+        }
+        return {
+          nilai: item.id,
+          label: item.nama,
+          sublabel: `Lab: ${item.lab}`,
+        };
+      }),
+    [daftarKelasTujuanPindah, jenisPindah, penugasanByKelas],
+  );
+
+  const daftarKandidatPindah = useMemo(() => {
+    if (!kelasAsalPindah) return [];
+    if (jenisPindah === 'praktikan') {
+      return daftarPesertaPindah;
+    }
+    return penugasanByKelas[kelasAsalPindah.id] ?? [];
+  }, [daftarPesertaPindah, jenisPindah, kelasAsalPindah, penugasanByKelas]);
+
+  const anggotaTerpilihPindah =
+    daftarKandidatPindah.find((item) => item.uid === anggotaPindahUid) ??
+    daftarKandidatPindah[0];
+
+  const opsiAnggotaPindah = useMemo(
+    () =>
+      daftarKandidatPindah.map((item) => ({
+        nilai: item.uid,
+        label: item.nama,
+        sublabel: item.nomorInduk,
+      })),
+    [daftarKandidatPindah],
+  );
+
+  const asprakDiKelasTujuan = kelasTujuanPindah
+    ? (penugasanByKelas[kelasTujuanPindah.id] ?? [])
+    : [];
+  const tujuanAsprakPenuh =
+    jenisPindah === 'asprak' &&
+    Boolean(kelasTujuanPindah) &&
+    asprakDiKelasTujuan.length >= MAKS_ASPRAK_PER_KELAS;
+  const sudahAktifDiTujuan =
+    jenisPindah === 'asprak' &&
+    Boolean(anggotaTerpilihPindah) &&
+    asprakDiKelasTujuan.some((item) => item.uid === anggotaTerpilihPindah?.uid);
+
+  const bisaPindahkan =
+    Boolean(kelasAsalPindah) &&
+    Boolean(kelasTujuanPindah) &&
+    Boolean(anggotaTerpilihPindah) &&
+    !tujuanAsprakPenuh &&
+    !sudahAktifDiTujuan;
+
+  const alasanTidakBisaPindah = !kelasAsalPindah || !kelasTujuanPindah
+    ? 'Pilih kelas asal dan kelas tujuan pada mata kuliah yang sama'
+    : !anggotaTerpilihPindah
+      ? `Pilih ${jenisPindah === 'praktikan' ? 'praktikan' : 'Asprak'} dari kelas asal`
+      : sudahAktifDiTujuan
+        ? 'Asprak sudah aktif bertugas di kelas tujuan'
+        : tujuanAsprakPenuh
+          ? `Kelas tujuan sudah memiliki ${MAKS_ASPRAK_PER_KELAS}/${MAKS_ASPRAK_PER_KELAS} Asprak aktif`
+          : undefined;
+
   const nimValid = validasiNim(nimBaru).ok;
 
   function toggleExpandKelas(kelasId: string) {
@@ -269,6 +397,42 @@ export function DistribusiAslabScreen({
     setMenyimpan(false);
 
     setAnggotaDihapus(null);
+    setUmpanBalik({
+      jenis: hasil.ok ? 'sukses' : 'gagal',
+      pesan: hasil.pesan,
+    });
+  }
+
+  async function aksiPindahkan() {
+    if (
+      !kelasAsalPindah ||
+      !kelasTujuanPindah ||
+      !anggotaTerpilihPindah ||
+      menyimpan
+    ) {
+      setKonfirmasiPindah(false);
+      return;
+    }
+
+    setMenyimpan(true);
+    const hasil =
+      jenisPindah === 'praktikan'
+        ? await onPindahkanPraktikan(
+            kelasAsalPindah.id,
+            kelasTujuanPindah.id,
+            anggotaTerpilihPindah.uid,
+          )
+        : await onPindahkanAsprak(
+            kelasAsalPindah.id,
+            kelasTujuanPindah.id,
+            anggotaTerpilihPindah.uid,
+          );
+    setMenyimpan(false);
+
+    setKonfirmasiPindah(false);
+    if (hasil.ok) {
+      setAnggotaPindahUid('');
+    }
     setUmpanBalik({
       jenis: hasil.ok ? 'sukses' : 'gagal',
       pesan: hasil.pesan,
@@ -811,23 +975,238 @@ export function DistribusiAslabScreen({
         ) : null}
 
         {subTab === 'pindah' ? (
-          <Card tone="muted">
-            <EmptyState
-              deskripsi="Perpindahan praktikan dan Asprak antarkelas dalam satu mata kuliah akan diaktifkan pada Tahap 6."
-              ikon={
-                <SymbolView
-                  name={{
-                    ios: 'arrow.left.arrow.right',
-                    android: 'swap_horiz',
-                    web: 'swap_horiz',
-                  }}
-                  size={32}
-                  tintColor={tema.primary}
+          <View className="gap-three">
+            <View className="flex-row gap-two">
+              <AppButton
+                accessibilityLabel="Pindahkan praktikan"
+                className="flex-1"
+                label="Pindah Praktikan"
+                onPress={() => {
+                  setJenisPindah('praktikan');
+                  setAnggotaPindahUid('');
+                }}
+                size="sm"
+                variant={jenisPindah === 'praktikan' ? 'primary' : 'secondary'}
+              />
+              <AppButton
+                accessibilityLabel="Pindahkan Asprak"
+                className="flex-1"
+                label="Pindah Asprak"
+                onPress={() => {
+                  setJenisPindah('asprak');
+                  setAnggotaPindahUid('');
+                }}
+                size="sm"
+                variant={jenisPindah === 'asprak' ? 'primary' : 'secondary'}
+              />
+            </View>
+
+            {statusKelas === 'memuat' ? (
+              <View className="gap-two">
+                <Skeleton className="h-24 w-full rounded-lg" />
+                <Skeleton className="h-24 w-full rounded-lg" />
+              </View>
+            ) : null}
+
+            {statusKelas === 'gagal' ? (
+              <Card tone="muted" className="gap-three">
+                <Banner
+                  jenis="gagal"
+                  pesan={pesanGalatKelas ?? 'Gagal memuat daftar kelas.'}
                 />
-              }
-              judul="Pindah Lab / Kelas"
-            />
-          </Card>
+                <AppButton
+                  accessibilityLabel="Muat ulang daftar kelas"
+                  label="Coba Lagi"
+                  onPress={onCobaLagiKelas}
+                  size="sm"
+                  variant="secondary"
+                />
+              </Card>
+            ) : null}
+
+            {statusKelas === 'siap' && daftarKelas.length < 2 ? (
+              <Card tone="muted">
+                <EmptyState
+                  deskripsi="Buat minimal dua kelas pada mata kuliah yang sama di tab Lab agar anggota dapat dipindahkan antarkelas."
+                  ikon={
+                    <SymbolView
+                      name={{
+                        ios: 'arrow.left.arrow.right',
+                        android: 'swap_horiz',
+                        web: 'swap_horiz',
+                      }}
+                      size={32}
+                      tintColor={tema.primary}
+                    />
+                  }
+                  judul="Belum Ada Kelas Tujuan"
+                />
+              </Card>
+            ) : null}
+
+            {statusKelas === 'siap' && daftarKelas.length >= 2 ? (
+              <Card tone="muted" className="gap-three">
+                <View className="gap-one">
+                  <Text className="text-subtitle font-semibold text-text">
+                    Pindah Lab / Kelas (Matkul Sama)
+                  </Text>
+                  <Text className="text-small text-textSecondary">
+                    Riwayat sesi dan presensi lama tetap dipertahankan;
+                    perpindahan berlaku untuk sesi berikutnya.
+                  </Text>
+                </View>
+
+                <View className="gap-one">
+                  <Text className="text-caption font-medium text-textSecondary">
+                    Dari Kelas Asal
+                  </Text>
+                  <PilihDropdownCari
+                    label="Pilih Kelas Asal"
+                    nilai={kelasAsalPindah?.id ?? ''}
+                    onPilih={(id) => {
+                      onPilihKelasAsalPindah(id);
+                      setAnggotaPindahUid('');
+                      if (id === keKelasIdPindah) {
+                        setKeKelasIdPindah('');
+                      }
+                    }}
+                    opsi={opsiKelasAsalPindah}
+                    placeholder="Pilih kelas asal"
+                    placeholderCari="Cari nama kelas atau lab..."
+                  />
+                </View>
+
+                <View className="gap-one">
+                  <Text className="text-caption font-medium text-textSecondary">
+                    Ke Kelas Tujuan (Mata Kuliah Sama)
+                  </Text>
+                  {opsiKelasTujuanPindah.length === 0 ? (
+                    <Text className="text-small text-textSecondary">
+                      Tidak ada kelas lain pada mata kuliah yang sama.
+                    </Text>
+                  ) : (
+                    <PilihDropdownCari
+                      label="Pilih Kelas Tujuan"
+                      nilai={kelasTujuanPindah?.id ?? ''}
+                      onPilih={setKeKelasIdPindah}
+                      opsi={opsiKelasTujuanPindah}
+                      placeholder="Pilih kelas tujuan"
+                      placeholderCari="Cari nama kelas atau lab..."
+                    />
+                  )}
+                </View>
+
+                <View className="gap-one">
+                  <Text className="text-caption font-medium text-textSecondary">
+                    Pilih {jenisPindah === 'praktikan' ? 'Praktikan' : 'Asprak'}
+                  </Text>
+
+                  {jenisPindah === 'praktikan' &&
+                  statusPesertaPindah === 'memuat' ? (
+                    <Skeleton className="h-12 w-full rounded-md" />
+                  ) : null}
+
+                  {jenisPindah === 'praktikan' &&
+                  statusPesertaPindah === 'gagal' ? (
+                    <View className="gap-two">
+                      <Banner
+                        jenis="gagal"
+                        pesan={
+                          pesanGalatPesertaPindah ??
+                          'Gagal memuat daftar praktikan kelas asal.'
+                        }
+                      />
+                      <AppButton
+                        accessibilityLabel="Muat ulang daftar praktikan kelas asal"
+                        label="Coba Lagi"
+                        onPress={onCobaLagiPesertaPindah}
+                        size="sm"
+                        variant="secondary"
+                      />
+                    </View>
+                  ) : null}
+
+                  {jenisPindah === 'asprak' && statusAsprak === 'memuat' ? (
+                    <Skeleton className="h-12 w-full rounded-md" />
+                  ) : null}
+
+                  {jenisPindah === 'asprak' && statusAsprak === 'gagal' ? (
+                    <View className="gap-two">
+                      <Banner
+                        jenis="gagal"
+                        pesan={
+                          pesanGalatAsprak ??
+                          'Gagal memuat daftar Asprak kelas asal.'
+                        }
+                      />
+                      <AppButton
+                        accessibilityLabel="Muat ulang daftar Asprak kelas asal"
+                        label="Coba Lagi"
+                        onPress={onCobaLagiAsprak}
+                        size="sm"
+                        variant="secondary"
+                      />
+                    </View>
+                  ) : null}
+
+                  {((jenisPindah === 'praktikan' &&
+                    statusPesertaPindah === 'siap') ||
+                    (jenisPindah === 'asprak' && statusAsprak === 'siap')) &&
+                  opsiAnggotaPindah.length === 0 ? (
+                    <Text className="text-small text-textSecondary">
+                      Tidak ada{' '}
+                      {jenisPindah === 'praktikan'
+                        ? 'praktikan'
+                        : 'Asprak aktif'}{' '}
+                      di kelas asal.
+                    </Text>
+                  ) : null}
+
+                  {((jenisPindah === 'praktikan' &&
+                    statusPesertaPindah === 'siap') ||
+                    (jenisPindah === 'asprak' && statusAsprak === 'siap')) &&
+                  opsiAnggotaPindah.length > 0 ? (
+                    <PilihDropdownCari
+                      label={`Pilih ${jenisPindah === 'praktikan' ? 'Praktikan' : 'Asprak'}`}
+                      nilai={anggotaTerpilihPindah?.uid ?? ''}
+                      onPilih={setAnggotaPindahUid}
+                      opsi={opsiAnggotaPindah}
+                      placeholder={`Pilih ${jenisPindah === 'praktikan' ? 'praktikan' : 'Asprak'}`}
+                      placeholderCari={
+                        jenisPindah === 'praktikan'
+                          ? 'Cari nama atau NIM praktikan...'
+                          : 'Cari nama atau nomor induk Asprak...'
+                      }
+                    />
+                  ) : null}
+                </View>
+
+                {tujuanAsprakPenuh ? (
+                  <Banner
+                    jenis="gagal"
+                    pesan={`Kelas ${kelasTujuanPindah?.nama ?? 'tujuan'} sudah memiliki ${MAKS_ASPRAK_PER_KELAS}/${MAKS_ASPRAK_PER_KELAS} Asprak aktif.`}
+                  />
+                ) : null}
+
+                {sudahAktifDiTujuan && !tujuanAsprakPenuh ? (
+                  <Banner
+                    jenis="gagal"
+                    pesan={`${anggotaTerpilihPindah?.nama ?? 'Asprak'} sudah aktif bertugas di ${kelasTujuanPindah?.nama ?? 'kelas tujuan'}.`}
+                  />
+                ) : null}
+
+                <AppButton
+                  accessibilityLabel="Pindahkan anggota ke kelas tujuan"
+                  disabled={!bisaPindahkan || menyimpan}
+                  disabledReason={alasanTidakBisaPindah}
+                  fullWidth
+                  label="Pindahkan Anggota"
+                  loading={menyimpan}
+                  onPress={() => setKonfirmasiPindah(true)}
+                />
+              </Card>
+            ) : null}
+          </View>
         ) : null}
       </View>
 
@@ -854,6 +1233,22 @@ export function DistribusiAslabScreen({
         }}
         onKonfirmasi={() => void aksiKonfirmasiHapus()}
         visible={anggotaDihapus !== null}
+      />
+
+      <BottomSheet
+        deskripsi={
+          anggotaTerpilihPindah && kelasAsalPindah && kelasTujuanPindah
+            ? `Pindahkan ${anggotaTerpilihPindah.nama} (${anggotaTerpilihPindah.nomorInduk}) dari ${kelasAsalPindah.nama} ke ${kelasTujuanPindah.nama}? Riwayat sesi dan presensi lama tetap tersimpan.`
+            : undefined
+        }
+        judul="Konfirmasi Perpindahan"
+        labelBatal="Batal"
+        labelKonfirmasi="Ya, Pindahkan"
+        onClose={() => {
+          if (!menyimpan) setKonfirmasiPindah(false);
+        }}
+        onKonfirmasi={() => void aksiPindahkan()}
+        visible={konfirmasiPindah}
       />
     </KerangkaTabAslab>
   );

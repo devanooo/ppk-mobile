@@ -10,6 +10,7 @@ import { useSession } from '@/store/session-store';
 export default function DistribusiAslabRoute() {
   const { user } = useSession();
   const [kelasIdPilihan, setKelasIdPilihan] = useState('');
+  const [kelasAsalPindahId, setKelasAsalPindahId] = useState('');
 
   const { data: daftarLab } = useDaftarLaboratorium(user?.mataKuliahId);
   const {
@@ -22,6 +23,8 @@ export default function DistribusiAslabRoute() {
 
   const kelasAktif =
     daftarKelas.find((k) => k.id === kelasIdPilihan) ?? daftarKelas[0];
+  const kelasAsalPindah =
+    daftarKelas.find((k) => k.id === kelasAsalPindahId) ?? daftarKelas[0];
 
   const {
     daftarPeserta,
@@ -34,6 +37,14 @@ export default function DistribusiAslabRoute() {
   } = usePesertaKelasAslab(kelasAktif?.id, kelasAktif?.pesertaIds);
 
   const {
+    daftarPeserta: daftarPesertaPindah,
+    status: statusPesertaPindah,
+    pesanGalat: pesanGalatPesertaPindah,
+    muatUlang: cobaLagiPesertaPindah,
+    pindahkanPraktikan,
+  } = usePesertaKelasAslab(kelasAsalPindah?.id, kelasAsalPindah?.pesertaIds);
+
+  const {
     daftarMasterAsprak,
     penugasanByKelas,
     status: statusAsprak,
@@ -42,6 +53,7 @@ export default function DistribusiAslabRoute() {
     tugaskanAsprak,
     cabutAsprak,
     simpanBulkAsprak,
+    pindahkanAsprak,
   } = usePenugasanAsprakAslab(daftarKelas);
 
   if (!user || user.peran !== 'aslab') {
@@ -54,14 +66,20 @@ export default function DistribusiAslabRoute() {
       daftarLab={daftarLab}
       daftarMasterAsprak={daftarMasterAsprak}
       daftarPeserta={daftarPeserta}
+      daftarPesertaPindah={daftarPesertaPindah}
+      kelasAsalPindahId={kelasAsalPindah?.id ?? ''}
       kelasIdAktif={kelasAktif?.id ?? ''}
       mataKuliah={mataKuliah}
       onCabutAsprak={cabutAsprak}
       onCobaLagiAsprak={cobaLagiAsprak}
       onCobaLagiKelas={cobaLagiKelas}
       onCobaLagiPeserta={cobaLagiPeserta}
+      onCobaLagiPesertaPindah={cobaLagiPesertaPindah}
       onHapusPraktikan={hapusPeserta}
       onPilihKelas={setKelasIdPilihan}
+      onPilihKelasAsalPindah={setKelasAsalPindahId}
+      onPindahkanAsprak={pindahkanAsprak}
+      onPindahkanPraktikan={pindahkanPraktikan}
       onSimpanBulkAsprak={simpanBulkAsprak}
       onSimpanBulkPraktikan={(baris) => simpanBulk(baris, daftarKelas)}
       onTambahPraktikan={tambahTunggal}
@@ -70,9 +88,11 @@ export default function DistribusiAslabRoute() {
       pesanGalatAsprak={pesanGalatAsprak}
       pesanGalatKelas={pesanGalatKelas}
       pesanGalatPeserta={pesanGalatPeserta}
+      pesanGalatPesertaPindah={pesanGalatPesertaPindah}
       statusAsprak={statusAsprak}
       statusKelas={statusKelas}
       statusPeserta={statusPeserta}
+      statusPesertaPindah={statusPesertaPindah}
     />
   );
 }

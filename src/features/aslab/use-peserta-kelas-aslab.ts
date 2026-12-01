@@ -4,6 +4,7 @@ import { db } from '@/lib/firebase';
 import {
   ambilProfilPesertaKelas,
   hapusPesertaKelasAslab,
+  pindahkanPraktikanAntarKelas,
   tambahPesertaByNim,
   tambahPesertaMassalByNim,
   type HasilAksi,
@@ -100,6 +101,21 @@ export function usePesertaKelasAslab(
     [],
   );
 
+  const pindahkanPraktikan = useCallback(
+    async (
+      dariKelasId: string,
+      keKelasId: string,
+      praktikanUid: string,
+    ): Promise<HasilAksi> =>
+      pindahkanPraktikanAntarKelas({
+        db,
+        dariKelasId,
+        keKelasId,
+        praktikanUid,
+      }),
+    [],
+  );
+
   if (!kelasId) {
     return {
       daftarPeserta: [] as ProfilAnggotaKelas[],
@@ -109,6 +125,7 @@ export function usePesertaKelasAslab(
       tambahTunggal,
       hapusPeserta,
       simpanBulk,
+      pindahkanPraktikan,
     };
   }
 
@@ -120,5 +137,6 @@ export function usePesertaKelasAslab(
     tambahTunggal,
     hapusPeserta,
     simpanBulk,
+    pindahkanPraktikan,
   };
 }

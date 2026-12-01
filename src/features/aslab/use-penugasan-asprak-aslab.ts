@@ -5,6 +5,7 @@ import {
   ambilDaftarAkunAsprak,
   cabutAsprakKelas,
   dengarkanPenugasanAsprakDaftarKelas,
+  pindahkanAsprakAntarKelas,
   tugaskanAsprakKelas,
   tugaskanAsprakMassal,
   type HasilAksi,
@@ -137,6 +138,21 @@ export function usePenugasanAsprakAslab(daftarKelas: KelasAslab[]) {
     [daftarKelas, penugasanByKelas],
   );
 
+  const pindahkanAsprak = useCallback(
+    async (
+      dariKelasId: string,
+      keKelasId: string,
+      asprakUid: string,
+    ): Promise<HasilAksi> =>
+      pindahkanAsprakAntarKelas({
+        db,
+        dariKelasId,
+        keKelasId,
+        asprakUid,
+      }),
+    [],
+  );
+
   if (!gabunganKelasIds) {
     return {
       daftarMasterAsprak: masterCocok?.daftar ?? [],
@@ -147,6 +163,7 @@ export function usePenugasanAsprakAslab(daftarKelas: KelasAslab[]) {
       tugaskanAsprak,
       cabutAsprak,
       simpanBulkAsprak,
+      pindahkanAsprak,
     };
   }
 
@@ -159,5 +176,6 @@ export function usePenugasanAsprakAslab(daftarKelas: KelasAslab[]) {
     tugaskanAsprak,
     cabutAsprak,
     simpanBulkAsprak,
+    pindahkanAsprak,
   };
 }
