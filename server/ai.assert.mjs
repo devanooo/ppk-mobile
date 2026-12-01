@@ -10,9 +10,12 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 
 const {
+  KATEGORI_ALASAN,
   LABEL_SENTIMEN,
   PESAN_AI_SERVER,
+  analisisIzin,
   analisisSentimenIzin,
+  klasifikasiKategoriIzin,
 } = require('./lib/ai.js');
 
 let jumlah = 0;
@@ -71,6 +74,80 @@ pastikan(hasil.klasifikasiStatus === 'gagal', 'kosakata asing berstatus gagal');
 pastikan(
   hasil.pesan === PESAN_AI_SERVER.kosakataTidakDikenal,
   'pesan kosakata asing sesuai',
+);
+
+// --- Klasifikasi kategori alasan (BR-S4-26 tambahan, terpisah dari sentimen) ---
+pastikan(
+  JSON.stringify(KATEGORI_ALASAN) ===
+    JSON.stringify(['sakit', 'keadaan-keluarga', 'kegiatan-kampus', 'lainnya']),
+  'daftar kategori alasan sesuai kontrak',
+);
+
+pastikan(
+  klasifikasiKategoriIzin('Saya sakit demam dan harus istirahat') === 'sakit',
+  'demam terklasifikasi sakit',
+);
+pastikan(
+  klasifikasiKategoriIzin('Harus menemani nenek di rumah sakit') === 'sakit',
+  'kata rumah sakit menang atas keluarga',
+);
+pastikan(
+  klasifikasiKategoriIzin('Ada acara keluarga besar di luar kota') ===
+    'keadaan-keluarga',
+  'acara keluarga terklasifikasi keadaan-keluarga',
+);
+pastikan(
+  klasifikasiKategoriIzin('Mengikuti lomba programming mewakili kampus') ===
+    'kegiatan-kampus',
+  'lomba kampus terklasifikasi kegiatan-kampus',
+);
+pastikan(
+  klasifikasiKategoriIzin('Ada urusan mendesak yang tidak bisa ditinggalkan') ===
+    'lainnya',
+  'alasan tanpa kata kunci jatuh ke lainnya',
+);
+pastikan(
+  klasifikasiKategoriIzin('') === undefined,
+  'alasan kosong tidak punya kategori',
+);
+pastikan(
+  klasifikasiKategoriIzin('   ') === undefined,
+  'alasan spasi tidak punya kategori',
+);
+
+// Kategori tidak boleh bergantung pada sentimen: kalimat keluhan tetap 'sakit'.
+pastikan(
+  klasifikasiKategoriIzin('Dosen sering terlambat dan penjelasan kurang jelas') ===
+    'lainnya',
+  'kalimat keluhan tidak dipaksa jadi sakit',
+);
+
+// --- Hasil gabungan: sentimen DAN kategori dalam satu respons (DVN-21) ---
+const gabungan = analisisIzin('Saya sakit demam tinggi sejak semalam');
+pastikan(gabungan.ok === true, 'hasil gabungan berhasil');
+pastikan(gabungan.klasifikasiStatus === 'selesai', 'hasil gabungan selesai');
+pastikan(
+  gabungan.kategoriAi === 'sakit',
+  'hasil gabungan memuat kategori alasan',
+);
+pastikan(
+  gabungan.hasilAnalisisAi && LABEL_SENTIMEN.includes(gabungan.hasilAnalisisAi.label),
+  'hasil gabungan tetap memuat label sentimen',
+);
+pastikan(
+  gabungan.hasilAnalisisAi.label !== gabungan.kategoriAi,
+  'sentimen dan kategori adalah dua nilai berbeda',
+);
+
+const gabunganKosong = analisisIzin('');
+pastikan(gabunganKosong.ok === false, 'gabungan kosong gagal');
+pastikan(
+  gabunganKosong.kategoriAi === undefined,
+  'gabungan kosong tanpa kategori',
+);
+pastikan(
+  gabunganKosong.klasifikasiStatus === 'gagal',
+  'gabungan kosong berstatus gagal',
 );
 
 console.log(`OK ${jumlah} pemeriksaan AI server`);

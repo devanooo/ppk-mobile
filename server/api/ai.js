@@ -13,7 +13,7 @@
 // BR-S4-23. Hasil AI hanya informasi pendukung Asprak (BR-S4-22).
 
 const { admin, db, pemanggilDari } = require('../lib/admin');
-const { analisisSentimenIzin } = require('../lib/ai');
+const { analisisIzin } = require('../lib/ai');
 
 const KOLEKSI_SESI = 'sesi';
 
@@ -42,8 +42,11 @@ async function tangani(req, res) {
     return;
   }
 
+  // `db` diekspor sebagai fungsi pabrik; panggil sekali per request.
+  const toko = db();
+
   // Pemanggil adalah praktikan pemilik izin, atau Asprak pemilik sesi.
-  const sesiDokumen = await db.collection(KOLEKSI_SESI).doc(sesiId).get();
+  const sesiDokumen = await toko.collection(KOLEKSI_SESI).doc(sesiId).get();
   if (!sesiDokumen.exists) {
     res.status(404).json({ pesan: 'Sesi tidak ditemukan.' });
     return;
@@ -57,7 +60,7 @@ async function tangani(req, res) {
     return;
   }
 
-  const izinDokumen = await db
+  const izinDokumen = await toko
     .collection(KOLEKSI_SESI)
     .doc(sesiId)
     .collection('izin')
@@ -77,7 +80,14 @@ async function tangani(req, res) {
     return;
   }
 
-  const hasil = analisisSentimenIzin(alasan);
+  // Keputusan Asprak tidak boleh tertimpa: analisis hanya untuk izin yang masih
+  // menunggu, dan penulisannya dijaga transaksi.
+  if (izin.status !== 'menunggu') {
+    res.status(409).json({ pesan: 'Izin sudah diputuskan.' });
+    return;
+  }
+
+  const hasil = analisisIzin(alasan);
   const dianalisisPada = new Date();
 
   const hasilAnalisisAi =
@@ -85,26 +95,33 @@ async function tangani(req, res) {
       ? { ...hasil.hasilAnalisisAi, dianalisisPada }
       : null;
 
-  await db
+  // Dua field terpisah: `kategoriAi` klasifikasi isi alasan, `hasilAnalisisAi`
+  // sentimen dari model pengajar (sprint-4.md §4 dan §9.7).
+  const perubahan = {
+    klasifikasiStatus: hasil.klasifikasiStatus,
+    ...(hasil.kategoriAi ? { kategoriAi: hasil.kategoriAi } : {}),
+    ...(hasilAnalisisAi
+      ? { hasilAnalisisAi }
+      : { hasilAnalisisAi: admin.firestore.FieldValue.delete() }),
+  };
+
+  const rujukanIzin = toko
     .collection(KOLEKSI_SESI)
     .doc(sesiId)
     .collection('izin')
-    .doc(praktikanId)
-    .update(
-      hasilAnalisisAi
-        ? {
-            klasifikasiStatus: 'selesai',
-            hasilAnalisisAi,
-          }
-        : {
-            klasifikasiStatus: 'gagal',
-            hasilAnalisisAi: admin.firestore.FieldValue.delete(),
-          },
-    );
+    .doc(praktikanId);
+
+  await toko.runTransaction(async (transaksi) => {
+    const terkini = await transaksi.get(rujukanIzin);
+    if (!terkini.exists || terkini.data().status !== 'menunggu') return;
+
+    transaksi.update(rujukanIzin, perubahan);
+  });
 
   res.status(200).json({
     ok: true,
     klasifikasiStatus: hasil.klasifikasiStatus,
+    kategoriAi: hasil.kategoriAi ?? null,
     hasilAnalisisAi: hasilAnalisisAi
       ? {
           ...hasil.hasilAnalisisAi,
@@ -119,9 +136,10 @@ module.exports = async function handler(req, res) {
   try {
     await tangani(req, res);
   } catch (galat) {
-    const pesan =
-      galat instanceof Error ? galat.message : 'Terjadi kesalahan di server.';
+    // Detail hanya ke log: pesan mentah Firebase memuat project id dan path
+    // dokumen. Klien cukup tahu bahwa server gagal.
+    console.error('[api/ai]', galat);
 
-    res.status(500).json({ pesan });
+    res.status(500).json({ pesan: 'Analisis sentimen gagal diproses.' });
   }
 };

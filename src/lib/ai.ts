@@ -14,7 +14,6 @@
  */
 
 import { auth } from './firebase';
-import { klasifikasiAlasanMock } from './ai-mock';
 import {
   PESAN_AI_KLIEN,
   bacaResponsKlasifikasi,
@@ -36,11 +35,10 @@ export async function klasifikasiAlasan(
   target?: { sesiId: string; praktikanId: string },
 ): Promise<HasilKlasifikasi> {
   if (process.env.EXPO_PUBLIC_AI_MOCK === '1') {
-    const kategori = klasifikasiAlasanMock(alasan);
+    // Mock tidak meniru kategori: klasifikasi kategori hanya ada di server.
     return {
       ok: true,
-      hasilAnalisisAi: { label: 'netral', ringkasan: `Mock: ${kategori}` },
-      kategori,
+      hasilAnalisisAi: { label: 'netral', ringkasan: 'Mock: analisis dimatikan' },
     };
   }
 
