@@ -1,10 +1,10 @@
+
 import { SymbolView } from 'expo-symbols';
 import type { ReactNode } from 'react';
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 
 import {
-  Card,
   EmptyState,
   Screen,
   Skeleton,
@@ -25,7 +25,6 @@ import {
   urutkanSesi,
 } from './format-sesi';
 import type { JadwalPraktikan } from './use-jadwal-praktikan';
-import { useRouter } from 'expo-router';
 
 type JadwalScreenProps = {
   sesi: JadwalPraktikan[];
@@ -168,8 +167,6 @@ function BagianAtas({
         onPilih={onPilihTanggal}
       />
 
-      <KartuPeta />
-
       {adaSesi ? <View className="mt-four h-half bg-border" /> : null}
     </View>
   );
@@ -254,55 +251,6 @@ function StripTanggal({
   );
 }
 
-
-function KartuPeta() {
-  const theme = useTheme();
-  const router = useRouter();
-
-  return (
-    <Pressable
-      onPress={() => router.push('/maps')}
-      accessibilityRole="button"
-      accessibilityLabel="Buka Peta Laboratorium"
-    >
-      <Card className="mt-three" tone="muted">
-        <View className="flex-row items-center gap-three">
-          <SymbolView
-            name={{
-              ios: 'mappin.and.ellipse',
-              android: 'location_on',
-              web: 'location_on',
-            }}
-            size={28}
-            tintColor={theme.primary}
-          />
-
-          <View className="flex-1">
-            <Text className="text-body font-semibold text-primary">
-              Peta Laboratorium
-            </Text>
-
-            <Text className="mt-half text-small text-textSecondary">
-              Lihat lokasi dan aktivitas laboratorium
-            </Text>
-          </View>
-
-          <SymbolView
-            name={{
-              ios: 'chevron.right',
-              android: 'chevron_right',
-              web: 'chevron_right',
-            }}
-            size={22}
-            tintColor={theme.primary}
-          />
-        </View>
-      </Card>
-    </Pressable>
-  );
-}
-
-
 function KondisiKosong({
   status,
   pesanGalat,
@@ -370,7 +318,8 @@ function KondisiKosong({
     );
   }
 
-  const adaTanggalLain = tanggalLain !== undefined && tanggalLain !== tanggalDipilih;
+  const adaTanggalLain =
+    tanggalLain !== undefined && tanggalLain !== tanggalDipilih;
 
   return (
     <EmptyState

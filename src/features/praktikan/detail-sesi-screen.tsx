@@ -1,3 +1,4 @@
+
 import { SymbolView } from 'expo-symbols';
 import type { ReactNode } from 'react';
 import { ScrollView, Text, View } from 'react-native';
@@ -12,6 +13,7 @@ import {
 } from '@/components/ui';
 import { MaxContentWidth } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import type { StatusKehadiranPresensi } from '@/lib/presensi';
 
 import { formatTanggalPanjang, rentangJamTitik } from './format-sesi';
 import type { DetailSesiPraktikan } from './use-detail-sesi-praktikan';
@@ -21,11 +23,13 @@ type StatusMuat = 'memuat' | 'siap' | 'gagal';
 type DetailSesiScreenProps = {
   sesi: DetailSesiPraktikan | null;
   waktuHadir?: Date;
+  statusKehadiran?: StatusKehadiranPresensi;
   status: StatusMuat;
   pesanGalat?: string;
   onKembali: () => void;
   onScanQr: () => void;
   onAjukanIzin?: () => void;
+  onLihatPeta?: () => void;
   profil?: ReactNode;
 };
 
@@ -38,11 +42,13 @@ function formatJam(waktu: Date): string {
 export function DetailSesiScreen({
   sesi,
   waktuHadir,
+  statusKehadiran,
   status,
   pesanGalat,
   onKembali,
   onScanQr,
   onAjukanIzin,
+  onLihatPeta,
   profil,
 }: DetailSesiScreenProps) {
   const theme = useTheme();
@@ -80,8 +86,10 @@ export function DetailSesiScreen({
         ) : sesi ? (
           <IsiDetail
             onAjukanIzin={onAjukanIzin}
+            onLihatPeta={onLihatPeta}
             onScanQr={onScanQr}
             sesi={sesi}
+            statusKehadiran={statusKehadiran}
             waktuHadir={waktuHadir}
           />
         ) : (
@@ -100,16 +108,23 @@ export function DetailSesiScreen({
 function IsiDetail({
   sesi,
   waktuHadir,
+  statusKehadiran,
   onScanQr,
   onAjukanIzin,
+  onLihatPeta,
 }: {
   sesi: DetailSesiPraktikan;
   waktuHadir?: Date;
+  statusKehadiran?: StatusKehadiranPresensi;
   onScanQr: () => void;
   onAjukanIzin?: () => void;
+  onLihatPeta?: () => void;
 }) {
   const theme = useTheme();
-  const sudahHadir = Boolean(waktuHadir);
+
+  const sudahDikecualikan =
+    statusKehadiran === 'excused-absence';
+  const sudahHadir = Boolean(waktuHadir) && !sudahDikecualikan;
 
   const alasanSesi =
     sesi.status === 'belum-dibuka'
@@ -118,13 +133,15 @@ function IsiDetail({
         ? 'Sesi sudah ditutup'
         : undefined;
 
-  const keteranganPresensi = waktuHadir
-    ? `Presensi tercatat pukul ${formatJam(waktuHadir)}`
-    : sesi.status === 'dibuka'
-      ? 'Pencatatan kehadiran dibuka'
-      : sesi.status === 'belum-dibuka'
-        ? 'Pencatatan kehadiran belum dibuka'
-        : 'Pencatatan kehadiran ditutup';
+  const keteranganPresensi = sudahDikecualikan
+    ? 'Izin telah disetujui oleh asisten'
+    : waktuHadir
+      ? `Presensi tercatat pukul ${formatJam(waktuHadir)}`
+      : sesi.status === 'dibuka'
+        ? 'Pencatatan kehadiran dibuka'
+        : sesi.status === 'belum-dibuka'
+          ? 'Pencatatan kehadiran belum dibuka'
+          : 'Pencatatan kehadiran ditutup';
 
   return (
     <View className="flex-1">
@@ -188,8 +205,18 @@ function IsiDetail({
         </View>
       </ScrollView>
 
-      <View className="px-three pb-three pt-two">
-        {sudahHadir ? (
+      <View className="gap-two px-three pb-three pt-two">
+        {sesi.labId && onLihatPeta ? (
+          <AppButton
+            label="Lihat Peta Laboratorium"
+            onPress={onLihatPeta}
+            variant="secondary"
+          />
+        ) : null}
+
+        {sudahDikecualikan ? (
+          <StatusIzinDisetujui />
+        ) : sudahHadir ? (
           <StatusHadir waktu={waktuHadir} />
         ) : (
           <View className="gap-twoHalf">
@@ -275,6 +302,37 @@ function StatusHadir({ waktu }: { waktu?: Date }) {
         </Text>
         <Text className="mt-half text-small text-text">
           {keterangan}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+function StatusIzinDisetujui() {
+  const theme = useTheme();
+
+  return (
+    <View
+      accessible
+      accessibilityLabel="Izin disetujui oleh asisten. Tidak dihitung sebagai kehadiran."
+      className="min-h-touch flex-row items-center gap-two rounded-md border border-success bg-successSurface px-three py-two"
+    >
+      <SymbolView
+        name={{
+          ios: 'checkmark.circle.fill',
+          android: 'check_circle',
+          web: 'check_circle',
+        }}
+        size={20}
+        tintColor={theme.success}
+      />
+
+      <View className="flex-1">
+        <Text className="text-body font-semibold text-text">
+          Izin disetujui
+        </Text>
+        <Text className="mt-half text-small text-text">
+          Izin telah disetujui oleh asisten dan tidak dihitung sebagai kehadiran.
         </Text>
       </View>
     </View>
