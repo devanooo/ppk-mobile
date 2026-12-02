@@ -32,7 +32,7 @@ export default function EditSesiAslabRoute() {
     daftarSesi,
     status: statusSesi,
     editSesi,
-  } = useSesiKelasAslab(kelasId);
+  } = useSesiKelasAslab(kelasId, user?.id);
 
   const kelas = daftarKelas.find((item) => item.id === kelasId);
   const sesi = daftarSesi.find((item) => item.id === sesiId);

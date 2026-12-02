@@ -17,6 +17,7 @@ import { MaxContentWidth } from '@/constants/theme';
 import { MenuProfilAsisten } from '@/features/asisten/menu-profil-asisten';
 import { useSesiAsisten } from '@/features/asisten/use-sesi-asisten';
 import { QrSesi } from '@/features/qr/qr-sesi';
+import { useWaktuSekarang } from '@/hooks/use-waktu-sekarang';
 import { db } from '@/lib/firebase';
 import { kirimEventNotifikasi } from '@/lib/notifikasi';
 import {
@@ -42,6 +43,7 @@ export default function DetailSesiAsistenScreen() {
 
   const sesiId = Array.isArray(id) ? id[0] : id;
   const { user } = useSession();
+  const sekarang = useWaktuSekarang();
 
   const hasilSesi = useSesiAsisten(
     db,
@@ -188,8 +190,8 @@ export default function DetailSesiAsistenScreen() {
     );
   }
 
-  const validasiBuka = validasiWaktuBukaSesi(sesi);
-  const validasiTutup = validasiWaktuTutupSesi(sesi);
+  const validasiBuka = validasiWaktuBukaSesi(sesi, sekarang);
+  const validasiTutup = validasiWaktuTutupSesi(sesi, sekarang);
 
   return (
     <Screen padded={false}>

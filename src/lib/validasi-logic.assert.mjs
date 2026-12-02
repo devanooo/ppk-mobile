@@ -13,11 +13,15 @@ import {
   formatLabelRentangPatokan,
   geserTanggalPatokan,
   hitungPraktikanUnik,
+  keTanggalWaktuJakarta,
   lewatiHeaderCsv,
   parseCsv,
   parseCsvBulkKelas,
+  validasiJamOperasionalBukaSesi,
   validasiJamSesi,
   validasiNim,
+  validasiRentangJamOperasionalSesi,
+  waktuJakarta,
 } from './validasi.ts';
 
 let jumlah = 0;
@@ -162,6 +166,70 @@ pastikan(
 pastikan(
   formatLabelRentangPatokan(patokanRabu, 'bulan') === 'Desember 2026',
   'format label bulanan harus sesuai',
+);
+
+// Validasi jam operasional sesi 07.00-21.00 WIB (Asia/Jakarta).
+pastikan(
+  !validasiJamOperasionalBukaSesi(new Date('2026-12-02T06:59:00+07:00')).ok,
+  '06.59 WIB tidak boleh membuka sesi',
+);
+pastikan(
+  validasiJamOperasionalBukaSesi(new Date('2026-12-02T07:00:00+07:00')).ok,
+  '07.00 WIB boleh membuka sesi',
+);
+pastikan(
+  validasiJamOperasionalBukaSesi(new Date('2026-12-02T12:00:00+07:00')).ok,
+  '12.00 WIB boleh membuka sesi',
+);
+pastikan(
+  validasiJamOperasionalBukaSesi(new Date('2026-12-02T20:59:00+07:00')).ok,
+  '20.59 WIB boleh membuka sesi',
+);
+pastikan(
+  validasiJamOperasionalBukaSesi(new Date('2026-12-02T21:00:00+07:00')).ok,
+  '21.00 WIB boleh membuka sesi',
+);
+pastikan(
+  !validasiJamOperasionalBukaSesi(new Date('2026-12-02T21:01:00+07:00')).ok,
+  '21.01 WIB tidak boleh membuka sesi',
+);
+
+// Validasi rentang jadwal sesi Aslab (07.00-21.00 WIB).
+pastikan(
+  !validasiRentangJamOperasionalSesi('06:59', '09:00').ok,
+  'jam mulai 06:59 harus ditolak',
+);
+pastikan(
+  validasiRentangJamOperasionalSesi('07:00', '09:00').ok,
+  'jam mulai 07:00 harus diterima',
+);
+pastikan(
+  validasiRentangJamOperasionalSesi('19:00', '21:00').ok,
+  'jam selesai 21:00 harus diterima',
+);
+pastikan(
+  !validasiRentangJamOperasionalSesi('19:00', '21:01').ok,
+  'jam selesai 21:01 harus ditolak',
+);
+pastikan(
+  !validasiRentangJamOperasionalSesi('21:01', '22:00').ok,
+  'jam mulai 21:01 harus ditolak',
+);
+
+// Konversi tanggal & jam Asia/Jakarta tetap konsisten terlepas dari TZ perangkat.
+const tglJakarta = keTanggalWaktuJakarta('2026-12-02', '07:00');
+pastikan(
+  tglJakarta !== null &&
+    tglJakarta.getTime() === new Date('2026-12-02T07:00:00+07:00').getTime(),
+  'keTanggalWaktuJakarta harus menghasilkan instant +07:00',
+);
+pastikan(
+  keTanggalWaktuJakarta('2026-02-30', '07:00') === null,
+  'tanggal tidak nyata harus menghasilkan null',
+);
+pastikan(
+  waktuJakarta(new Date('2026-12-02T00:00:00Z')).teksJam === '07.00',
+  '00:00 UTC harus terbaca 07.00 WIB',
 );
 
 console.log(`OK ${jumlah} pemeriksaan validasi`);

@@ -230,22 +230,25 @@ service cloud.firestore {
     // Indeks unik NIM
     // -----------------------------------------------------------------------
 
-    match /nomorInduk/{nim} {
-      allow create: if praktikan()
-        && nim.matches('^[0-9]{14}$')
-        && !exists(
-          /databases/$(database)/documents/nomorInduk/$(nim)
-        )
-        && request.resource.data.keys().hasOnly(['uid'])
-        && request.resource.data.keys().hasAll(['uid'])
-        && request.resource.data.uid == request.auth.uid
-        && getAfter(
-          /databases/$(database)/documents/users/$(request.auth.uid)
-        ).data.nomorInduk == nim;
+match /nomorInduk/{nim} {
+  allow create: if masuk()
+    && nim.matches('^[0-9]{14}$')
+    && !exists(
+      /databases/$(database)/documents/nomorInduk/$(nim)
+    )
+    && request.resource.data.keys().hasOnly(['uid'])
+    && request.resource.data.keys().hasAll(['uid'])
+    && request.resource.data.uid == request.auth.uid
+    && getAfter(
+      /databases/$(database)/documents/users/$(request.auth.uid)
+    ).data.peran == 'praktikan'
+    && getAfter(
+      /databases/$(database)/documents/users/$(request.auth.uid)
+    ).data.nomorInduk == nim;
 
-      allow get: if aslab();
-      allow list, update, delete: if false;
-    }
+  allow get: if aslab();
+  allow list, update, delete: if false;
+}
 
     // -----------------------------------------------------------------------
     // Token perangkat dan log pengiriman notifikasi
@@ -394,6 +397,28 @@ service cloud.firestore {
         ).data;
       }
 
+      function jamFormatValid(jam) {
+        return jam is string
+          && jam.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+      }
+
+      function jadwalJamSesiValid(data) {
+        return jamFormatValid(data.jamMulai)
+          && jamFormatValid(data.jamSelesai)
+          && data.jamMulai >= '07:00'
+          && data.jamSelesai <= '21:00'
+          && data.jamMulai < data.jamSelesai;
+      }
+
+      function menitWib(ts) {
+        return (ts + duration.value(7, 'h')).hours() * 60
+          + (ts + duration.value(7, 'h')).minutes();
+      }
+
+      function dalamJamOperasionalWib(ts) {
+        return menitWib(ts) >= 420 && menitWib(ts) <= 1260;
+      }
+
       allow get: if masuk()
         && (
           aslabPengelolaKelas(resource.data.kelasId)
@@ -412,37 +437,48 @@ service cloud.firestore {
             && request.auth.uid in kelasSesi().pesertaIds)
         );
 
-      allow create: if (
-          aslabPengelolaKelas(request.resource.data.kelasId)
-          || (
-            asprak()
-            && asprakDitugaskan(request.resource.data.kelasId)
-            && request.resource.data.asistenId == request.auth.uid
-          )
-        )
+      allow create: if aslabPengelolaKelas(request.resource.data.kelasId)
         && request.resource.data.status == 'belum-dibuka'
         && request.resource.data.keys().hasAll(
           ['kelasId', 'asistenId', 'hari', 'tanggal', 'jamMulai',
            'jamSelesai', 'status', 'labId', 'labNama', 'dibuatPada']
         )
+        && jadwalJamSesiValid(request.resource.data)
         && exists(
           /databases/$(database)/documents/labs/$(request.resource.data.labId)
         );
 
-      allow update: if asprak()
-        && resource.data.asistenId == request.auth.uid
-        && request.resource.data.kelasId == resource.data.kelasId
-        && request.resource.data.asistenId == resource.data.asistenId
-        && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['status', 'dibukaPada', 'ditutupPada'])
-        && (
-          (resource.data.status == 'belum-dibuka'
-            && request.resource.data.status in ['belum-dibuka', 'dibuka'])
-          || (resource.data.status == 'dibuka'
-            && request.resource.data.status in ['dibuka', 'ditutup'])
+      allow update: if (
+          aslabPengelolaKelas(resource.data.kelasId)
+          && resource.data.status == 'belum-dibuka'
+          && request.resource.data.kelasId == resource.data.kelasId
+          && request.resource.data.status == 'belum-dibuka'
+          && jadwalJamSesiValid(request.resource.data)
+          && exists(
+            /databases/$(database)/documents/labs/$(request.resource.data.labId)
+          )
+        )
+        || (
+          asprak()
+          && resource.data.asistenId == request.auth.uid
+          && request.resource.data.kelasId == resource.data.kelasId
+          && request.resource.data.asistenId == resource.data.asistenId
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'dibukaPada', 'ditutupPada'])
+          && (
+            (resource.data.status == 'belum-dibuka'
+              && request.resource.data.status in ['belum-dibuka', 'dibuka']
+              && (
+                request.resource.data.status != 'dibuka'
+                || dalamJamOperasionalWib(request.time)
+              ))
+            || (resource.data.status == 'dibuka'
+              && request.resource.data.status in ['dibuka', 'ditutup'])
+          )
         );
 
-      allow delete: if false;
+      allow delete: if aslabPengelolaKelas(resource.data.kelasId)
+        && resource.data.status == 'belum-dibuka';
 
       // ---------------------------------------------------------------------
       // Presensi

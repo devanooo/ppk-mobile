@@ -19,7 +19,7 @@ type StateSesi = {
   pesanGalat?: string;
 };
 
-export function useSesiKelasAslab(kelasId?: string) {
+export function useSesiKelasAslab(kelasId?: string, aslabId?: string) {
   const [kunciMuat, setKunciMuat] = useState(0);
   const [stateSesi, setStateSesi] = useState<StateSesi | null>(null);
 
@@ -72,10 +72,11 @@ export function useSesiKelasAslab(kelasId?: string) {
       return buatSesiAslab({
         db,
         kelasId,
+        aslabId,
         ...data,
       });
     },
-    [kelasId],
+    [aslabId, kelasId],
   );
 
   const editSesi = useCallback(
@@ -91,15 +92,19 @@ export function useSesiKelasAslab(kelasId?: string) {
       return ubahSesiAslab({
         db,
         sesiId,
+        aslabId,
         ...data,
       });
     },
-    [],
+    [aslabId],
   );
 
-  const hapusSesi = useCallback(async (sesiId: string): Promise<HasilAksi> => {
-    return hapusSesiAslab({ db, sesiId });
-  }, []);
+  const hapusSesi = useCallback(
+    async (sesiId: string): Promise<HasilAksi> => {
+      return hapusSesiAslab({ db, sesiId, aslabId });
+    },
+    [aslabId],
+  );
 
   if (!kelasId) {
     return {
