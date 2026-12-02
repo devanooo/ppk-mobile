@@ -70,15 +70,6 @@ export default function KelolaSesiRoute() {
     router.replace('/(asisten)/kelas');
   }
 
-  function bukaTambah() {
-    setPesan('');
-
-    router.push({
-      pathname: '/(asisten)/kelas/[id]/tambah',
-      params: { id: kelasId },
-    });
-  }
-
   async function prosesBukaSesi(item: SesiAsisten) {
     if (!asistenId || sesiDiprosesId) return;
 
@@ -274,27 +265,6 @@ export default function KelolaSesiRoute() {
                   onTutup={() => setPesan('')}
                 />
               ) : null}
-
-              <Pressable
-                accessibilityLabel="Tambah sesi"
-                accessibilityRole="button"
-                onPress={bukaTambah}
-                className="min-h-button flex-row items-center justify-center gap-two rounded-pill bg-primary active:scale-95"
-              >
-                <SymbolView
-                  name={{
-                    ios: 'plus',
-                    android: 'add',
-                    web: 'add',
-                  }}
-                  size={22}
-                  tintColor={tema.primaryText}
-                />
-
-                <Text className="text-body font-semibold text-primaryText">
-                  Tambah Sesi
-                </Text>
-              </Pressable>
             </View>
           }
           ListEmptyComponent={
