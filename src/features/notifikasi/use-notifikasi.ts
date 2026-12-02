@@ -1,7 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 
-import { pasangHandlerKlikNotifikasi } from '@/features/notifikasi/klik-notifikasi';
+import {
+  pasangHandlerKlikNotifikasi,
+  prosesNotifikasiTerakhir,
+} from '@/features/notifikasi/klik-notifikasi';
 import { db } from '@/lib/firebase';
 import {
   ambilTokenPerangkat,
@@ -17,13 +20,18 @@ import {
  */
 export function useNotifikasi(userId: string | null): void {
   const tokenAktif = useRef<string | null>(null);
+  const notifikasiAwalDiproses = useRef(false);
 
-  // Handler klik dipasang tanpa menunggu login: notifikasi bisa diklik sebelum
-  // sesi Firebase selesai dipulihkan.
+  // Handler klik foreground/background dipasang sekali saat mount.
   useEffect(() => pasangHandlerKlikNotifikasi(), []);
 
   useEffect(() => {
     if (Platform.OS === 'web' || !userId) return;
+
+    if (!notifikasiAwalDiproses.current) {
+      notifikasiAwalDiproses.current = true;
+      void prosesNotifikasiTerakhir();
+    }
 
     const uid = userId;
     let dibatalkan = false;

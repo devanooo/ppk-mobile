@@ -53,7 +53,7 @@ export function bukaTujuanNotifikasi(data: DataNotifikasi | undefined): boolean 
 }
 
 /**
- * Memasang handler klik. Aman dipanggil sekali; mengembalikan fungsi pembersih.
+ * Memasang handler klik untuk kondisi foreground dan background.
  *
  * Web tidak punya notifikasi native, jadi langsung keluar.
  */
@@ -69,14 +69,20 @@ export function pasangHandlerKlikNotifikasi(): () => void {
     },
   );
 
-  // Aplikasi dibuka dari terminated karena klik notifikasi.
-  void Notifications.getLastNotificationResponseAsync().then((respons) => {
-    if (!respons) return;
-
-    bukaTujuanNotifikasi(
-      respons.notification.request.content.data as DataNotifikasi,
-    );
-  });
-
   return () => langganan.remove();
+}
+
+/**
+ * Memproses klik notifikasi saat aplikasi dibuka dari kondisi terminated.
+ * Dipanggil setelah sesi selesai dipulihkan dan navigator siap.
+ */
+export async function prosesNotifikasiTerakhir(): Promise<void> {
+  if (Platform.OS === 'web') return;
+
+  const respons = await Notifications.getLastNotificationResponseAsync();
+  if (!respons) return;
+
+  bukaTujuanNotifikasi(
+    respons.notification.request.content.data as DataNotifikasi,
+  );
 }
