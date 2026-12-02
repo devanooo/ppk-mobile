@@ -28,9 +28,20 @@ import {
   type Laboratorium,
 } from '@/lib/laboratorium';
 
+import {
+  validasiKoordinat,
+} from '@/lib/validasi';
+
+import {
+  ModalPilihLokasiLab,
+  PratinjauPetaLab,
+  type KoordinatPeta,
+} from './pemilih-lokasi-peta';
+
 type FormLaboratoriumProps = {
   mode: 'tambah' | 'edit';
   nilaiAwal?: Laboratorium;
+  daftarLabReferensi?: Laboratorium[];
   onSimpan: (input: InputLaboratorium) => Promise<HasilAksiLab>;
   onBerhasil: (pesan: string, id?: string) => void;
   onBatal?: () => void;
@@ -51,6 +62,7 @@ function normalisasiBulat(teks: string): number {
 export function FormLaboratorium({
   mode,
   nilaiAwal,
+  daftarLabReferensi,
   onSimpan,
   onBerhasil,
   onBatal,
@@ -98,6 +110,16 @@ export function FormLaboratorium({
   const [pesanGagal, setPesanGagal] = useState<string | null>(null);
   const [menyimpan, setMenyimpan] = useState(false);
   const [konfirmasiEditTerbuka, setKonfirmasiEditTerbuka] = useState(false);
+  const [modalPetaTerbuka, setModalPetaTerbuka] = useState(false);
+
+  const koordinatTerpilih: KoordinatPeta | null = (() => {
+    const lat = normalisasiDesimal(latitude);
+    const lng = normalisasiDesimal(longitude);
+    if (!validasiKoordinat(lat, lng).ok) {
+      return null;
+    }
+    return { latitude: lat, longitude: lng };
+  })();
 
   const kolomWajibTerisi =
     (mode === 'edit' || code.trim().length > 0) &&
@@ -262,31 +284,45 @@ export function FormLaboratorium({
       <Card className="gap-three">
         <SectionHeader judul="Koordinat dan Radius" />
 
-        <View className="flex-row gap-two">
-          <TextField
-            className="flex-1"
-            label="Latitude"
-            placeholder="-7.048237"
-            value={latitude}
-            onChangeText={(nilai) => {
-              setLatitude(nilai);
-              setPesanGagal(null);
-            }}
-            inputMode="decimal"
-          />
+        {Platform.OS === 'web' ? (
+          <>
+            <Text className="text-caption text-textSecondary">
+              Pemilih pin peta tersedia di Android/iOS. Pada web, isi koordinat secara manual.
+            </Text>
+            <View className="flex-row gap-two">
+              <TextField
+                className="flex-1"
+                label="Latitude"
+                placeholder="-7.048237"
+                value={latitude}
+                onChangeText={(nilai) => {
+                  setLatitude(nilai);
+                  setPesanGagal(null);
+                }}
+                inputMode="decimal"
+              />
 
-          <TextField
-            className="flex-1"
-            label="Longitude"
-            placeholder="110.440765"
-            value={longitude}
-            onChangeText={(nilai) => {
-              setLongitude(nilai);
-              setPesanGagal(null);
-            }}
-            inputMode="decimal"
+              <TextField
+                className="flex-1"
+                label="Longitude"
+                placeholder="110.440765"
+                value={longitude}
+                onChangeText={(nilai) => {
+                  setLongitude(nilai);
+                  setPesanGagal(null);
+                }}
+                inputMode="decimal"
+              />
+            </View>
+          </>
+        ) : (
+          <PratinjauPetaLab
+            koordinat={koordinatTerpilih}
+            radiusMeters={normalisasiBulat(radiusMeters)}
+            disabled={menyimpan}
+            onBukaPeta={() => setModalPetaTerbuka(true)}
           />
-        </View>
+        )}
 
         <TextField
           label="Radius presensi (10–1000 m)"
@@ -428,6 +464,21 @@ export function FormLaboratorium({
           />
         ) : null}
       </View>
+
+      <ModalPilihLokasiLab
+        visible={modalPetaTerbuka}
+        koordinatAwal={koordinatTerpilih}
+        radiusMeters={normalisasiBulat(radiusMeters)}
+        daftarLabReferensi={daftarLabReferensi}
+        labIdDikecualikan={mode === 'edit' ? nilaiAwal?.id : undefined}
+        onPilih={(koordinat) => {
+          setLatitude(koordinat.latitude.toFixed(6));
+          setLongitude(koordinat.longitude.toFixed(6));
+          setPesanGagal(null);
+          setModalPetaTerbuka(false);
+        }}
+        onTutup={() => setModalPetaTerbuka(false)}
+      />
 
       <BottomSheet
         visible={konfirmasiEditTerbuka}

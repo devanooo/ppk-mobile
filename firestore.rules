@@ -106,7 +106,15 @@ service cloud.firestore {
           && data.plusCode is string
           && (!('pointType' in data) || data.pointType is string)
           && data.roomCenterVerified is bool
-          && (!('isActive' in data) || data.isActive is bool);
+          && (!('isActive' in data) || data.isActive is bool)
+          && (!('jamMinimalBukaSesi' in data) || (
+            data.jamMinimalBukaSesi is string
+            && data.jamMinimalBukaSesi.matches('^([01]\\d|2[0-3]):[0-5]\\d$')
+          ))
+          && (!('jamMaksimalBukaSesi' in data) || (
+            data.jamMaksimalBukaSesi is string
+            && data.jamMaksimalBukaSesi.matches('^([01]\\d|2[0-3]):[0-5]\\d$')
+          ));
       }
 
       allow get, list: if masuk();
@@ -121,6 +129,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly([
           'code', 'name', 'building', 'floor', 'location',
           'radiusMeters', 'cakupanLokasi', 'batasKeterlambatanMenit',
+          'jamMinimalBukaSesi', 'jamMaksimalBukaSesi',
           'plusCode', 'pointType', 'roomCenterVerified', 'isActive',
           'dibuatPada', 'diperbaruiPada'
         ])
@@ -143,6 +152,7 @@ service cloud.firestore {
               .hasOnly([
                 'name', 'building', 'floor', 'location',
                 'radiusMeters', 'cakupanLokasi', 'batasKeterlambatanMenit',
+                'jamMinimalBukaSesi', 'jamMaksimalBukaSesi',
                 'plusCode', 'roomCenterVerified', 'diperbaruiPada'
               ])
             && request.resource.data.code == resource.data.code
@@ -150,8 +160,8 @@ service cloud.firestore {
           )
         );
 
-      // Soft delete memakai isActive = false agar riwayat kelas/sesi/tagihan aman.
-      allow delete: if false;
+      // Soft delete memakai isActive = false agar riwayat aman; hard delete hanya untuk lab yang belum dipakai.
+      allow delete: if aslab();
 
       match /mataKuliah/{mataKuliahId} {
         allow read: if masuk();
@@ -161,7 +171,22 @@ service cloud.firestore {
       match /penugasanAslab/{penugasanId} {
         allow read: if masuk()
           && (aslab() || asprak());
-        allow write: if false;
+        allow create: if aslab()
+          && penugasanId == request.auth.uid
+          && request.resource.data.keys().hasAll([
+            'uid', 'aslabId', 'mataKuliahId', 'labId', 'status', 'dibuatPada'
+          ])
+          && request.resource.data.keys().hasOnly([
+            'uid', 'aslabId', 'mataKuliahId', 'labId', 'status', 'dibuatPada'
+          ])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.aslabId == request.auth.uid
+          && request.resource.data.mataKuliahId == profil(request.auth.uid).mataKuliahId
+          && request.resource.data.labId == labId
+          && request.resource.data.status == 'aktif'
+          && request.resource.data.dibuatPada == request.time;
+        allow update: if false;
+        allow delete: if aslab() && penugasanId == request.auth.uid;
       }
     }
 
@@ -175,7 +200,21 @@ service cloud.firestore {
 
       match /labs/{labId} {
         allow read: if masuk();
-        allow write: if false;
+        allow create: if aslab()
+          && mataKuliahId == profil(request.auth.uid).mataKuliahId
+          && request.resource.data.keys().hasAll([
+            'labId', 'namaLab', 'mataKuliahId'
+          ])
+          && request.resource.data.keys().hasOnly([
+            'labId', 'namaLab', 'mataKuliahId'
+          ])
+          && request.resource.data.labId == labId
+          && request.resource.data.namaLab is string
+          && request.resource.data.namaLab.size() > 0
+          && request.resource.data.mataKuliahId == mataKuliahId;
+        allow update: if false;
+        allow delete: if aslab()
+          && mataKuliahId == profil(request.auth.uid).mataKuliahId;
       }
     }
 
