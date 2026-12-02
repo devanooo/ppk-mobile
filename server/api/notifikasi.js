@@ -3,29 +3,21 @@ const admin = require('firebase-admin');
 const {
   TIPE_NOTIFIKASI,
   butuhPraktikan,
-  kunciNotifikasi,
-  susunPesanNotifikasi,
 } = require('../lib/notifikasi');
 const {
   TIPE_TAGIHAN,
   bolehPicuNotifikasi,
   rencanaNotifikasiTagihan,
 } = require('../lib/notifikasi-tagihan');
-const { buatPesanPush, urlLogoPraktikumku } = require('../lib/pesan-push');
+const { kirimPushKePenerima } = require('../lib/kirim-push');
 const {
   apakahAsprakSesi,
   apakahOperatorJadwal,
   daftarAsprakAktif,
 } = require('../lib/penugasan');
 
-const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
-const KOLEKSI_TOKEN = 'tokenPerangkat';
-const KOLEKSI_PERISTIWA = 'peristiwaNotifikasi';
 const KOLEKSI_TAGIHAN = 'tagihan';
 const KOLEKSI_PEMBAYARAN = 'pembayaran';
-const SALURAN_ANDROID = 'praktikum';
-const MAKS_UID_PER_KUERI = 30;
-const MAKS_PESAN_PER_KIRIM = 100;
 
 const TIPE_VALID = new Set(TIPE_NOTIFIKASI);
 
@@ -63,39 +55,6 @@ function kunciPeristiwa(tipe, sesiId, tambahan) {
   return [tipe, sesiId, ...tambahan].join(':');
 }
 
-async function klaimPeristiwa(db, kunci) {
-  try {
-    await db.collection(KOLEKSI_PERISTIWA).doc(kunci).create({
-      dibuatPada: admin.firestore.FieldValue.serverTimestamp(),
-    });
-
-    return true;
-  } catch (galat) {
-    if (galat && (galat.code === 6 || galat.code === 'already-exists')) {
-      return false;
-    }
-
-    throw galat;
-  }
-}
-
-async function ambilToken(db, daftarUid) {
-  const unik = [...new Set(daftarUid)];
-  const token = [];
-
-  for (let i = 0; i < unik.length; i += MAKS_UID_PER_KUERI) {
-    const bagian = unik.slice(i, i + MAKS_UID_PER_KUERI);
-    const hasil = await db
-      .collection(KOLEKSI_TOKEN)
-      .where('uid', 'in', bagian)
-      .get();
-
-    hasil.forEach((dokumen) => token.push(dokumen.id));
-  }
-
-  return token;
-}
-
 function susunPesan(tipe, { kelas, sesi }) {
   if (tipe === 'sesi-dibuka') {
     return {
@@ -122,51 +81,6 @@ function susunPesan(tipe, { kelas, sesi }) {
     title: 'Izin ditolak',
     body: `Pengajuan izin ${kelas.nama} pada ${sesi.tanggal} ditolak.`,
   };
-}
-
-async function kirimKeExpo(daftarPesan) {
-  const respons = await fetch(EXPO_PUSH_URL, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
-    body: JSON.stringify(daftarPesan),
-  });
-
-  if (!respons.ok) {
-    throw new Error(`Expo Push menolak permintaan: ${respons.status}`);
-  }
-
-  return respons.json();
-}
-
-function tokenTidakValid(hasil, daftarPesan) {
-  const data = Array.isArray(hasil && hasil.data) ? hasil.data : [];
-  const tidakValid = [];
-
-  data.forEach((item, indeks) => {
-    const pesan = daftarPesan[indeks];
-    if (!pesan) return;
-
-    const galat = item && item.details && item.details.error;
-    if (item.status === 'error' && galat === 'DeviceNotRegistered') {
-      tidakValid.push(pesan.to);
-    }
-  });
-
-  return tidakValid;
-}
-
-async function bersihkanToken(db, daftarToken) {
-  if (daftarToken.length === 0) return;
-
-  const batch = db.batch();
-  daftarToken.forEach((token) => {
-    batch.delete(db.collection(KOLEKSI_TOKEN).doc(token));
-  });
-
-  await batch.commit();
 }
 
 async function tanganiNotifikasiTagihan({ res, db, tipe, tagihanId, pemanggil }) {
@@ -223,45 +137,16 @@ async function tanganiNotifikasiTagihan({ res, db, tipe, tagihanId, pemanggil })
     return;
   }
 
-  const baru = await klaimPeristiwa(db, rencana.kunci);
-  if (!baru) {
-    res.status(200).json({ ok: true, dilewati: true });
-    return;
-  }
-
-  const token = await ambilToken(db, rencana.penerima);
-  if (token.length === 0) {
-    res.status(200).json({ ok: true, terkirim: 0 });
-    return;
-  }
-
-  const urlAset = urlLogoPraktikumku(process.env.EXPO_PUBLIC_ASET_URL);
-
-  const daftarPesan = token.map((alamat) =>
-    buatPesanPush({
-      token: alamat,
-      judul: rencana.pesan.title,
-      isi: rencana.pesan.body,
-      data: { tipe, tagihanId: rencana.referensiId },
-      urlAset,
-    }),
-  );
-
-  const tidakValid = [];
-
-  for (let i = 0; i < daftarPesan.length; i += MAKS_PESAN_PER_KIRIM) {
-    const bagian = daftarPesan.slice(i, i + MAKS_PESAN_PER_KIRIM);
-    const hasil = await kirimKeExpo(bagian);
-    tidakValid.push(...tokenTidakValid(hasil, bagian));
-  }
-
-  await bersihkanToken(db, tidakValid);
-
-  res.status(200).json({
-    ok: true,
-    terkirim: daftarPesan.length,
-    dibersihkan: tidakValid.length,
+  const hasil = await kirimPushKePenerima({
+    db,
+    kunci: rencana.kunci,
+    penerima: rencana.penerima,
+    judul: rencana.pesan.title,
+    isi: rencana.pesan.body,
+    data: { tipe, tagihanId: rencana.referensiId },
   });
+
+  res.status(200).json(hasil);
 }
 
 async function tangani(req, res) {
@@ -443,45 +328,16 @@ async function tangani(req, res) {
     isi = susunPesan(tipe, { kelas, sesi });
   }
 
-  const baru = await klaimPeristiwa(db, kunci);
-  if (!baru) {
-    res.status(200).json({ ok: true, dilewati: true });
-    return;
-  }
-
-  const token = await ambilToken(db, penerima);
-  if (token.length === 0) {
-    res.status(200).json({ ok: true, terkirim: 0 });
-    return;
-  }
-
-  const urlAset = urlLogoPraktikumku(process.env.EXPO_PUBLIC_ASET_URL);
-
-  const daftarPesan = token.map((alamat) =>
-    buatPesanPush({
-      token: alamat,
-      judul: isi.title,
-      isi: isi.body,
-      data: { tipe, sesiId },
-      urlAset,
-    }),
-  );
-
-  const tidakValid = [];
-
-  for (let i = 0; i < daftarPesan.length; i += MAKS_PESAN_PER_KIRIM) {
-    const bagian = daftarPesan.slice(i, i + MAKS_PESAN_PER_KIRIM);
-    const hasil = await kirimKeExpo(bagian);
-    tidakValid.push(...tokenTidakValid(hasil, bagian));
-  }
-
-  await bersihkanToken(db, tidakValid);
-
-  res.status(200).json({
-    ok: true,
-    terkirim: daftarPesan.length,
-    dibersihkan: tidakValid.length,
+  const hasil = await kirimPushKePenerima({
+    db,
+    kunci,
+    penerima,
+    judul: isi.title,
+    isi: isi.body,
+    data: { tipe, sesiId },
   });
+
+  res.status(200).json(hasil);
 }
 
 module.exports = async function handler(req, res) {
