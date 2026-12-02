@@ -10,6 +10,7 @@ export type JenisHasil =
   | 'qr-tidak-valid'
   | 'presensi-tidak-valid'
   | 'sudah-presensi'
+  | 'sesi-berakhir'
   | 'gagal-simpan';
 
 type KonfigurasiHasil = {
@@ -57,6 +58,13 @@ const HASIL: Record<JenisHasil, KonfigurasiHasil> = {
   'sudah-presensi': {
     judul: 'Presensi Sudah Tercatat',
     deskripsi: 'Kamu sudah melakukan presensi pada sesi ini.',
+    labelAksi: 'Kembali',
+    jenisAksi: 'netral',
+    ikon: 'peringatan',
+  },
+  'sesi-berakhir': {
+    judul: 'Sesi Sudah Berakhir',
+    deskripsi: 'Waktu sesi sudah lewat. Presensi tidak dapat dilakukan.',
     labelAksi: 'Kembali',
     jenisAksi: 'netral',
     ikon: 'peringatan',

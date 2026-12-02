@@ -15,6 +15,7 @@ export type AlasanTolak =
   | 'QR_SESI_TIDAK_COCOK'
   | 'SESI_BELUM_DIBUKA'
   | 'SESI_DITUTUP'
+  | 'SESI_SUDAH_BERAKHIR'
   | 'LAB_TIDAK_DIKENAL'
   | 'LAB_TANPA_RADIUS'
   | 'LOKASI_TIDAK_TERSEDIA'
@@ -38,6 +39,7 @@ export const PESAN_TOLAK: Record<AlasanTolak, string> = {
   QR_SESI_TIDAK_COCOK: 'QR bukan untuk sesi ini',
   SESI_BELUM_DIBUKA: 'Sesi belum dibuka',
   SESI_DITUTUP: 'Sesi sudah ditutup',
+  SESI_SUDAH_BERAKHIR: 'Waktu sesi sudah berakhir',
   LAB_TIDAK_DIKENAL: 'Laboratorium sesi ini belum dikenali',
   LAB_TANPA_RADIUS: 'Radius laboratorium belum tersedia',
   LOKASI_TIDAK_TERSEDIA: 'Lokasi perangkat tidak tersedia',
@@ -79,6 +81,9 @@ export type InputValidasiPresensi = {
   /** Status sesi yang diperoleh berdasarkan ID sesi dari QR. */
   statusSesi: StatusSesiPresensi;
 
+  /** True bila jam selesai sesi sudah terlewati. */
+  sesiBerakhir?: boolean;
+
   /** Lab yang sudah dipetakan dari data sesi. */
   lab: LabPresensi | null;
 
@@ -96,7 +101,7 @@ function tolak(alasan: AlasanTolak): HasilValidasiPresensi {
 
 /**
  * Urutan pemeriksaan:
- * QR → status sesi → lab/radius → lokasi perangkat → jarak.
+ * QR → status sesi → waktu sesi → lab/radius → lokasi perangkat → jarak.
  *
  * ID sesi diambil dari payload QR, sehingga praktikan tidak perlu
  * memilih sesi terlebih dahulu sebelum membuka kamera.
@@ -140,6 +145,10 @@ export function validasiPresensi(
 
   if (input.statusSesi === 'ditutup') {
     return tolak('SESI_DITUTUP');
+  }
+
+  if (input.sesiBerakhir) {
+    return tolak('SESI_SUDAH_BERAKHIR');
   }
 
   // 4. Periksa data laboratorium.

@@ -188,6 +188,20 @@ function keTanggalWaktu(tanggal: string, jam: string): Date | null {
   return Number.isNaN(hasil.getTime()) ? null : hasil;
 }
 
+/** True bila waktu sekarang sudah melewati jam selesai sesi. */
+export function sesiSudahSelesai(
+  sesi: Pick<SesiFirestore, 'tanggal' | 'jamSelesai'>,
+  sekarang: Date = new Date(),
+): boolean {
+  const selesai = keTanggalWaktu(sesi.tanggal, sesi.jamSelesai);
+
+  if (!selesai) {
+    return false;
+  }
+
+  return sekarang.getTime() >= selesai.getTime();
+}
+
 function formatJam(date: Date): string {
   return date.toLocaleTimeString('id-ID', {
     hour: '2-digit',

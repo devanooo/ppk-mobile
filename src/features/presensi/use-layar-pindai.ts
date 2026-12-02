@@ -10,6 +10,8 @@ import { calculateDistance } from '@/features/maps/utils/haversine';
 import { db } from '@/lib/firebase';
 import { catatPresensi } from '@/lib/presensi';
 import { PESAN_QR, bacaPayloadQr, periksaPayloadQr } from '@/lib/qr';
+import { sesiSudahSelesai } from '@/lib/sesi';
+import { picuTagihanTerlambat } from '@/lib/tagihan-query';
 
 import type { AlasanTolak as AlasanAturan } from './aturan';
 import { validasiPresensi } from './aturan';
@@ -44,6 +46,8 @@ function keJenisHasil(alasan: AlasanAturan | AlasanIdentitas): JenisHasil {
       return 'qr-tidak-valid';
     case 'PRESENSI_SUDAH_ADA':
       return 'sudah-presensi';
+    case 'SESI_SUDAH_BERAKHIR':
+      return 'sesi-berakhir';
     default:
       return 'presensi-tidak-valid';
   }
@@ -214,6 +218,7 @@ export function useLayarPindai(_sesiId: string, praktikanId: string) {
           {
             payloadTeks: teks,
             statusSesi: detailSesi.status,
+            sesiBerakhir: sesiSudahSelesai(detailSesi),
             lab: labSesi,
             lokasi: lokasi.location
               ? {
@@ -241,7 +246,14 @@ export function useLayarPindai(_sesiId: string, praktikanId: string) {
           },
         });
 
-        setHasil(dicatat.ok ? 'berhasil' : 'gagal-simpan');
+        if (dicatat.ok) {
+          // Presensi sudah tersimpan; kegagalan membuat tagihan tidak boleh
+          // membatalkannya, jadi hasil panggilan ini tidak dipakai di layar.
+          void picuTagihanTerlambat({ sesiId, praktikanId });
+          setHasil('berhasil');
+        } else {
+          setHasil('gagal-simpan');
+        }
       } catch {
         setHasil('gagal-simpan');
       } finally {
