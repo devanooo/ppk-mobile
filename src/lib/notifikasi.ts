@@ -140,16 +140,6 @@ export async function hapusTokenPerangkat(
   }
 }
 
-/** Mengambil token perangkat aktif lalu menghapus dokumennya dari Firestore. */
-export async function hapusTokenPerangkatAktif(
-  db: Firestore,
-): Promise<boolean> {
-  const perangkat = await ambilTokenPerangkat();
-  if (!perangkat) return false;
-
-  return hapusTokenPerangkat(db, perangkat.token);
-}
-
 /**
  * Menghapus token perangkat aktif sebelum `signOut`, agar `request.auth`
  * masih valid terhadap aturan `tokenPerangkat` di Firestore.
