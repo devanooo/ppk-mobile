@@ -181,45 +181,18 @@ export function validasiWaktuSesi(data: DataWaktuSesi): HasilAksiSesi {
 
 const TOLERANSI_BUKA_MENIT = 15;
 
-/** Boleh membuka sesi pada pukul 07.00-21.00 WIB (Asia/Jakarta) dan dalam rentang 15 menit sebelum jam mulai sampai jam selesai. */
-function keTanggalWaktu(tanggal: string, jam: string): Date | null {
-  const cocokTanggal = /^(\d{4})-(\d{2})-(\d{2})$/.exec(tanggal);
-  const cocokJam = /^(\d{2}):(\d{2})$/.exec(jam);
-
-  if (!cocokTanggal || !cocokJam) return null;
-
-  const hasil = new Date(
-    Number(cocokTanggal[1]),
-    Number(cocokTanggal[2]) - 1,
-    Number(cocokTanggal[3]),
-    Number(cocokJam[1]),
-    Number(cocokJam[2]),
-    0,
-    0,
-  );
-
-  return Number.isNaN(hasil.getTime()) ? null : hasil;
-}
-
-/** True bila waktu sekarang sudah melewati jam selesai sesi. */
+/** True bila waktu sekarang sudah melewati jam selesai sesi (WIB). */
 export function sesiSudahSelesai(
   sesi: Pick<SesiFirestore, 'tanggal' | 'jamSelesai'>,
   sekarang: Date = new Date(),
 ): boolean {
-  const selesai = keTanggalWaktu(sesi.tanggal, sesi.jamSelesai);
+  const selesai = keTanggalWaktuJakarta(sesi.tanggal, sesi.jamSelesai);
 
   if (!selesai) {
     return false;
   }
 
   return sekarang.getTime() >= selesai.getTime();
-}
-
-function formatJam(date: Date): string {
-  return date.toLocaleTimeString('id-ID', {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
 }
 
 /** Boleh membuka sesi mulai 15 menit sebelum jam mulai sampai jam selesai. */
