@@ -14,6 +14,7 @@ import { userConverter } from '@/lib/konversi';
 import type { UserFirestore } from '@/types/firestore';
 
 import { pesanDariGalat } from './izin-aturan';
+import { sesiSudahSelesai } from './sesi';
 
 export type StatusKehadiranPresensi = 'excused-absence';
 
@@ -187,6 +188,15 @@ export async function catatPresensi({
         throw new Error('SESI_TIDAK_DIBUKA');
       }
 
+      if (
+        sesiSudahSelesai({
+          tanggal: String(sesi.tanggal ?? ''),
+          jamSelesai: String(sesi.jamSelesai ?? ''),
+        })
+      ) {
+        throw new Error('SESI_SUDAH_BERAKHIR');
+      }
+
       const rujukanKelas = doc(db, 'kelas', sesi.kelasId);
       const dokumenKelas = await transaksi.get(rujukanKelas);
 
@@ -236,6 +246,12 @@ export async function catatPresensi({
           return {
             ok: false,
             pesan: 'Sesi belum dibuka atau sudah ditutup',
+          };
+
+        case 'SESI_SUDAH_BERAKHIR':
+          return {
+            ok: false,
+            pesan: 'Waktu sesi sudah berakhir',
           };
 
         case 'KELAS_TIDAK_DITEMUKAN':
