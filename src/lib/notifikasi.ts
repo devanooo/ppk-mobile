@@ -136,6 +136,16 @@ export async function hapusTokenPerangkat(
   }
 }
 
+/** Mengambil token perangkat aktif lalu menghapus dokumennya dari Firestore. */
+export async function hapusTokenPerangkatAktif(
+  db: Firestore,
+): Promise<boolean> {
+  const perangkat = await ambilTokenPerangkat();
+  if (!perangkat) return false;
+
+  return hapusTokenPerangkat(db, perangkat.token);
+}
+
 /**
  * Meminta endpoint mengirim notifikasi untuk satu event. Pemanggil harus sudah
  * login; endpoint memverifikasi ID token dan memeriksa bahwa pemanggil adalah
