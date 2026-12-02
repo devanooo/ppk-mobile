@@ -26,6 +26,8 @@ const SALURAN_ANDROID = 'praktikum';
 const KOLEKSI_TOKEN = 'tokenPerangkat';
 const URL_ENDPOINT = process.env.EXPO_PUBLIC_NOTIFIKASI_URL;
 
+let tokenTerakhir: string | null = null;
+
 export type PlatformPerangkat = 'ios' | 'android';
 
 export type TokenPerangkat = {
@@ -117,6 +119,7 @@ export async function simpanTokenPerangkat(
       diperbaruiPada: serverTimestamp(),
     });
 
+    tokenTerakhir = token;
     return true;
   } catch {
     return false;
@@ -130,10 +133,26 @@ export async function hapusTokenPerangkat(
 ): Promise<boolean> {
   try {
     await deleteDoc(doc(db, KOLEKSI_TOKEN, token));
+    if (tokenTerakhir === token) tokenTerakhir = null;
     return true;
   } catch {
     return false;
   }
+}
+
+/**
+ * Menghapus token perangkat aktif sebelum `signOut`, agar `request.auth`
+ * masih valid terhadap aturan `tokenPerangkat` di Firestore.
+ */
+export async function hapusTokenPerangkatAktif(
+  db: Firestore,
+): Promise<boolean> {
+  if (Platform.OS === 'web') return true;
+
+  const token = tokenTerakhir ?? (await ambilTokenPerangkat())?.token ?? null;
+  if (!token) return true;
+
+  return hapusTokenPerangkat(db, token);
 }
 
 /**
