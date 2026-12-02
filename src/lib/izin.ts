@@ -72,6 +72,9 @@ function keIzin(
   id: string,
   data: IzinFirestore,
 ): Izin {
+  const hasilAnalisisAi = data.hasilAnalisisAi;
+  const dianalisisPada = keTanggal(hasilAnalisisAi?.dianalisisPada);
+
   return {
     id,
     sesiId,
@@ -81,9 +84,22 @@ function keIzin(
     status: data.status,
     kategoriAi: (data as { kategoriAi?: string }).kategoriAi,
     klasifikasiStatus: data.klasifikasiStatus,
-    diprosesPada: keTanggal(
-      data.hasilAnalisisAi?.dianalisisPada,
-    ),
+    hasilAnalisisAi: hasilAnalisisAi
+      ? {
+          label: hasilAnalisisAi.label,
+          ...(typeof hasilAnalisisAi.skor === 'number'
+            ? { skor: hasilAnalisisAi.skor }
+            : {}),
+          ...(hasilAnalisisAi.ringkasan
+            ? { ringkasan: hasilAnalisisAi.ringkasan }
+            : {}),
+          ...(hasilAnalisisAi.model
+            ? { model: hasilAnalisisAi.model }
+            : {}),
+          ...(dianalisisPada ? { dianalisisPada } : {}),
+        }
+      : undefined,
+    diprosesPada: dianalisisPada,
     dibuatPada: keTanggal(data.dibuatPada) ?? new Date(0),
     diputuskanPada: keTanggal(data.diputuskanPada),
     diputuskanOleh: data.diputuskanOleh,

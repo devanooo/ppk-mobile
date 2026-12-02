@@ -25,6 +25,19 @@ const LABEL_KLASIFIKASI: Record<KlasifikasiStatus, string> = {
   gagal: 'Klasifikasi AI gagal',
 };
 
+const LABEL_KATEGORI_AI: Record<string, string> = {
+  sakit: 'Sakit',
+  'keadaan-keluarga': 'Keadaan keluarga',
+  'kegiatan-kampus': 'Kegiatan kampus',
+  lainnya: 'Lainnya',
+};
+
+const LABEL_SENTIMEN: Record<string, string> = {
+  positif: 'Positif',
+  netral: 'Netral',
+  negatif: 'Negatif',
+};
+
 /** Dokumen dari Firestore belum tentu sesuai tipe, jadi nilai tak dikenal ditangani. */
 export function labelStatusIzin(status: StatusIzin): string {
   return LABEL_STATUS[status] ?? 'Status tidak dikenal';
@@ -38,6 +51,24 @@ export function labelKategoriPengajuan(kategori?: KategoriPengajuan): string {
   if (!kategori) return 'Tidak dicantumkan';
 
   return LABEL_KATEGORI[kategori] ?? 'Tidak dicantumkan';
+}
+
+export function labelKategoriAi(kategori?: string): string | undefined {
+  if (!kategori) return undefined;
+
+  return LABEL_KATEGORI_AI[kategori] ?? kategori;
+}
+
+export function labelSentimen(nilai?: string): string {
+  if (!nilai) return 'Belum tersedia';
+
+  return LABEL_SENTIMEN[nilai] ?? nilai;
+}
+
+export function formatSkorSentimen(skor?: number): string | undefined {
+  if (typeof skor !== 'number' || !Number.isFinite(skor)) return undefined;
+
+  return `${Math.round(skor * 100)}%`;
 }
 
 /**
