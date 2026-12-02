@@ -128,6 +128,16 @@ pastikan(
   alasan(validasiPresensi(input({ statusSesi: 'ditutup' }), DEPS)) === 'SESI_DITUTUP',
   'sesi ditutup ditolak',
 );
+pastikan(
+  alasan(validasiPresensi(input({ sesiBerakhir: true }), DEPS)) === 'SESI_SUDAH_BERAKHIR',
+  'sesi yang jam selesainya sudah lewat ditolak',
+);
+pastikan(
+  alasan(
+    validasiPresensi(input({ statusSesi: 'ditutup', sesiBerakhir: true }), DEPS),
+  ) === 'SESI_DITUTUP',
+  'status ditutup dilaporkan sebelum waktu sesi',
+);
 
 // 6. Lab tidak dikenali (mis. "Lab A" pada data seed lama).
 pastikan(

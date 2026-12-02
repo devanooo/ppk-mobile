@@ -71,6 +71,11 @@ export default function DetailSesiAsistenScreen() {
   const [sesiPresensiId, setSesiPresensiId] = useState('');
   const [qrTerbuka, setQrTerbuka] = useState(false);
 
+  const [qrDiperpanjang, setQrDiperpanjang] = useState<{
+    sesiId: string;
+    pada: Date;
+  } | null>(null);
+
   useEffect(() => {
     if (!sesiId || !sesi) return;
 
@@ -331,7 +336,21 @@ export default function DetailSesiAsistenScreen() {
           {qrTerbuka && sesi.status === 'dibuka' ? (
             <View className="px-three pt-four">
               <Card>
-                <QrSesi namaSesi={sesi.namaKelas} sesiId={sesi.id} />
+                <QrSesi
+                  mulaiPada={
+                    qrDiperpanjang && qrDiperpanjang.sesiId === sesi.id
+                      ? qrDiperpanjang.pada
+                      : sesi.dibukaPada
+                  }
+                  namaSesi={sesi.namaKelas}
+                  onPerpanjang={() =>
+                    setQrDiperpanjang({
+                      sesiId: sesi.id,
+                      pada: new Date(),
+                    })
+                  }
+                  sesiId={sesi.id}
+                />
               </Card>
             </View>
           ) : null}

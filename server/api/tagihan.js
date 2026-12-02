@@ -12,7 +12,7 @@
 
 const { db, pemanggilDari } = require('../lib/admin');
 const {
-  KONFIGURASI_DENDA_BAWAAN,
+  GRACE_BAWAAN,
   hitungDenda,
   kunciIdempotensiTagihan,
 } = require('../lib/denda');
@@ -113,7 +113,7 @@ async function tangani(req, res) {
 
   // Ambil batas keterlambatan dari konfigurasi ruang lab bila tersedia (DHR-10).
   const labId = sesi.labId || kelas.laboratoriumId || kelas.labId;
-  let gracePeriodMenit = KONFIGURASI_DENDA_BAWAAN.gracePeriodMenit;
+  let gracePeriodMenit = GRACE_BAWAAN;
 
   if (typeof labId === 'string' && labId) {
     const labDokumen = await toko.collection('labs').doc(labId).get();
@@ -129,7 +129,7 @@ async function tangani(req, res) {
   const { terlambat, menitTerlambat, nominalDenda } = hitungDenda(
     waktuPresensi,
     sesiMulai,
-    { ...KONFIGURASI_DENDA_BAWAAN, gracePeriodMenit },
+    { gracePeriodMenit },
   );
 
   if (!terlambat || nominalDenda <= 0) {
