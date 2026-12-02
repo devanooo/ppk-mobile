@@ -1,9 +1,13 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 
 import { DetailLaboratoriumScreen } from '@/features/aslab/lab/detail-laboratorium-screen';
-import { useDetailLaboratorium } from '@/features/aslab/lab/use-laboratorium';
+import {
+  useDaftarLaboratorium,
+  useDetailLaboratorium,
+} from '@/features/aslab/lab/use-laboratorium';
 import { db } from '@/lib/firebase';
 import {
+  hapusLaboratoriumJikaBelumDipakai,
   perbaruiLaboratorium,
   ubahStatusLaboratorium,
 } from '@/lib/laboratorium';
@@ -22,6 +26,7 @@ export default function DetailLaboratoriumRoute() {
     : params.pesan;
 
   const { lab, status, pesanGalat, cobaLagi } = useDetailLaboratorium(labId);
+  const { data: daftarLab } = useDaftarLaboratorium();
 
   if (!user || user.peran !== 'aslab') {
     return null;
@@ -39,6 +44,7 @@ export default function DetailLaboratoriumRoute() {
   return (
     <DetailLaboratoriumScreen
       lab={lab}
+      daftarLabReferensi={daftarLab}
       status={status}
       pesanGalat={pesanGalat}
       pesanAwal={pesanAwal}
@@ -47,6 +53,13 @@ export default function DetailLaboratoriumRoute() {
       onUbahStatus={(isActive) =>
         ubahStatusLaboratorium(db, labId, isActive)
       }
+      onHapus={() =>
+        hapusLaboratoriumJikaBelumDipakai(db, labId, {
+          aslabId: user.id,
+          mataKuliahId: user.mataKuliahId,
+        })
+      }
+      onBerhasilHapus={() => router.replace('/(aslab)/lab' as Href)}
       onKembali={kembaliKeDaftar}
     />
   );

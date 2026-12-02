@@ -4,6 +4,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  limit,
   onSnapshot,
   query,
   serverTimestamp,
@@ -654,6 +655,106 @@ export async function ubahStatusLaboratorium(
       pesan: isActive
         ? 'Laboratorium berhasil diaktifkan kembali.'
         : 'Laboratorium berhasil dinonaktifkan.',
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      pesan: pesanGalatLab(error),
+    };
+  }
+}
+
+export async function hapusLaboratoriumJikaBelumDipakai(
+  db: Firestore,
+  labId: string,
+  konteks?: { aslabId?: string; mataKuliahId?: string },
+): Promise<HasilAksiLab> {
+  if (!konteks?.aslabId || !konteks.mataKuliahId) {
+    return {
+      ok: false,
+      pesan: 'Profil aslab tidak lengkap untuk memeriksa riwayat laboratorium.',
+    };
+  }
+
+  try {
+    const [snapKelasLab, snapTagihanLab, snapKelasAslab] = await Promise.all([
+      getDocs(
+        query(
+          collection(db, 'kelas'),
+          where('aslabId', '==', konteks.aslabId),
+          where('mataKuliahId', '==', konteks.mataKuliahId),
+          where('labId', '==', labId),
+          limit(1),
+        ),
+      ),
+      getDocs(
+        query(
+          collection(db, 'tagihan'),
+          where('mataKuliahId', '==', konteks.mataKuliahId),
+          where('laboratoriumId', '==', labId),
+          limit(1),
+        ),
+      ),
+      getDocs(
+        query(
+          collection(db, 'kelas'),
+          where('aslabId', '==', konteks.aslabId),
+          where('mataKuliahId', '==', konteks.mataKuliahId),
+        ),
+      ),
+    ]);
+
+    if (!snapKelasLab.empty) {
+      return {
+        ok: false,
+        pesan:
+          'Laboratorium sudah dipakai oleh kelas. Gunakan Nonaktifkan agar riwayat tetap aman.',
+      };
+    }
+
+    if (!snapTagihanLab.empty) {
+      return {
+        ok: false,
+        pesan:
+          'Laboratorium sudah memiliki riwayat tagihan. Gunakan Nonaktifkan agar riwayat tetap aman.',
+      };
+    }
+
+    const hasilSesiPerKelas = await Promise.all(
+      snapKelasAslab.docs.map((dokKelas) =>
+        getDocs(
+          query(
+            collection(db, 'sesi'),
+            where('kelasId', '==', dokKelas.id),
+            where('labId', '==', labId),
+            limit(1),
+          ),
+        ),
+      ),
+    );
+
+    if (hasilSesiPerKelas.some((snap) => !snap.empty)) {
+      return {
+        ok: false,
+        pesan:
+          'Laboratorium sudah memiliki riwayat sesi praktikum. Gunakan Nonaktifkan agar riwayat tetap aman.',
+      };
+    }
+
+    const batch = writeBatch(db);
+    batch.delete(doc(db, KOLEKSI_LABS, labId));
+    batch.delete(
+      doc(db, KOLEKSI_LABS, labId, 'penugasanAslab', konteks.aslabId),
+    );
+    batch.delete(
+      doc(db, 'mataKuliah', konteks.mataKuliahId, KOLEKSI_LABS, labId),
+    );
+    await batch.commit();
+
+    return {
+      ok: true,
+      id: labId,
+      pesan: 'Laboratorium berhasil dihapus.',
     };
   } catch (error) {
     return {

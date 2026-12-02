@@ -11,17 +11,23 @@ import {
 import { Screen } from '@/components/ui';
 import { MaxContentWidth } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import type { HasilAksiLab, InputLaboratorium } from '@/lib/laboratorium';
+import type {
+  HasilAksiLab,
+  InputLaboratorium,
+  Laboratorium,
+} from '@/lib/laboratorium';
 
 import { FormLaboratorium } from './form-laboratorium';
 
 type TambahLaboratoriumScreenProps = {
+  daftarLabReferensi?: Laboratorium[];
   onSimpan: (input: InputLaboratorium) => Promise<HasilAksiLab>;
   onBerhasil: (pesan: string, id?: string) => void;
   onKembali: () => void;
 };
 
 export function TambahLaboratoriumScreen({
+  daftarLabReferensi,
   onSimpan,
   onBerhasil,
   onKembali,
@@ -73,6 +79,7 @@ export function TambahLaboratoriumScreen({
 
             <FormLaboratorium
               mode="tambah"
+              daftarLabReferensi={daftarLabReferensi}
               onSimpan={onSimpan}
               onBerhasil={onBerhasil}
               onBatal={onKembali}

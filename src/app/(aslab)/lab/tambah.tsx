@@ -1,6 +1,7 @@
 import { useRouter, type Href } from 'expo-router';
 
 import { TambahLaboratoriumScreen } from '@/features/aslab/lab/tambah-laboratorium-screen';
+import { useDaftarLaboratorium } from '@/features/aslab/lab/use-laboratorium';
 import { db } from '@/lib/firebase';
 import { buatLaboratorium } from '@/lib/laboratorium';
 import { useSession } from '@/store/session-store';
@@ -8,6 +9,7 @@ import { useSession } from '@/store/session-store';
 export default function TambahLaboratoriumRoute() {
   const { user } = useSession();
   const router = useRouter();
+  const { data: daftarLab } = useDaftarLaboratorium();
 
   if (!user || user.peran !== 'aslab') {
     return null;
@@ -15,6 +17,7 @@ export default function TambahLaboratoriumRoute() {
 
   return (
     <TambahLaboratoriumScreen
+      daftarLabReferensi={daftarLab}
       onSimpan={(input) =>
         buatLaboratorium(db, input, {
           aslabId: user.id,

@@ -33,12 +33,15 @@ import { FormLaboratorium } from './form-laboratorium';
 
 type DetailLaboratoriumScreenProps = {
   lab: Laboratorium | null;
+  daftarLabReferensi?: Laboratorium[];
   status: 'memuat' | 'siap' | 'gagal';
   pesanGalat?: string;
   pesanAwal?: string;
   onCobaLagi: () => void;
   onSimpan: (input: InputLaboratorium) => Promise<HasilAksiLab>;
   onUbahStatus: (isActive: boolean) => Promise<HasilAksiLab>;
+  onHapus?: () => Promise<HasilAksiLab>;
+  onBerhasilHapus?: () => void;
   onKembali: () => void;
 };
 
@@ -70,18 +73,23 @@ function BarisInfo({ ikon, label, nilai }: BarisInfoProps) {
 
 export function DetailLaboratoriumScreen({
   lab,
+  daftarLabReferensi,
   status,
   pesanGalat,
   pesanAwal,
   onCobaLagi,
   onSimpan,
   onUbahStatus,
+  onHapus,
+  onBerhasilHapus,
   onKembali,
 }: DetailLaboratoriumScreenProps) {
   const tema = useTheme();
   const [modeEdit, setModeEdit] = useState(false);
   const [sheetStatusTerbuka, setSheetStatusTerbuka] = useState(false);
   const [memprosesStatus, setMemprosesStatus] = useState(false);
+  const [sheetHapusTerbuka, setSheetHapusTerbuka] = useState(false);
+  const [menghapus, setMenghapus] = useState(false);
   const [umpanBalik, setUmpanBalik] = useState<{
     jenis: 'sukses' | 'gagal';
     pesan: string;
@@ -103,6 +111,26 @@ export function DetailLaboratoriumScreen({
       });
     } finally {
       setMemprosesStatus(false);
+    }
+  }
+
+  async function konfirmasiHapus() {
+    if (!lab || !onHapus || menghapus) return;
+
+    setSheetHapusTerbuka(false);
+    setMenghapus(true);
+    setUmpanBalik(null);
+
+    try {
+      const hasil = await onHapus();
+      if (!hasil.ok) {
+        setUmpanBalik({ jenis: 'gagal', pesan: hasil.pesan });
+        return;
+      }
+
+      onBerhasilHapus?.();
+    } finally {
+      setMenghapus(false);
     }
   }
 
@@ -199,6 +227,7 @@ export function DetailLaboratoriumScreen({
                   <FormLaboratorium
                     mode="edit"
                     nilaiAwal={lab}
+                    daftarLabReferensi={daftarLabReferensi}
                     onSimpan={onSimpan}
                     onBerhasil={(pesan) => {
                       setModeEdit(false);
@@ -312,9 +341,20 @@ export function DetailLaboratoriumScreen({
                             : 'Aktifkan Kembali'
                         }
                         loading={memprosesStatus}
-                        disabled={memprosesStatus}
+                        disabled={memprosesStatus || menghapus}
                         onPress={() => setSheetStatusTerbuka(true)}
                       />
+
+                      {onHapus ? (
+                        <AppButton
+                          fullWidth
+                          variant="ghost"
+                          label={menghapus ? 'Memeriksa & Menghapus...' : 'Hapus Laboratorium'}
+                          loading={menghapus}
+                          disabled={memprosesStatus || menghapus}
+                          onPress={() => setSheetHapusTerbuka(true)}
+                        />
+                      ) : null}
                     </View>
                   </>
                 )}
@@ -335,6 +375,16 @@ export function DetailLaboratoriumScreen({
                   labelKonfirmasi={lab.isActive ? 'Nonaktifkan' : 'Aktifkan'}
                   bahaya={lab.isActive}
                   onKonfirmasi={() => void konfirmasiUbahStatus()}
+                />
+
+                <BottomSheet
+                  visible={sheetHapusTerbuka}
+                  onClose={() => setSheetHapusTerbuka(false)}
+                  judul="Hapus permanen laboratorium?"
+                  deskripsi="Hanya laboratorium yang belum dipakai oleh kelas, sesi, atau tagihan yang dapat dihapus. Tindakan ini tidak dapat dibatalkan."
+                  labelKonfirmasi="Hapus"
+                  bahaya
+                  onKonfirmasi={() => void konfirmasiHapus()}
                 />
               </>
             )}
