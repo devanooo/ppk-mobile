@@ -59,7 +59,7 @@ export async function siapkanSaluranAndroid(): Promise<void> {
 
   await Notifications.setNotificationChannelAsync(SALURAN_ANDROID, {
     name: 'Notifikasi praktikum',
-    importance: AndroidImportance.DEFAULT,
+    importance: AndroidImportance.HIGH,
   });
 }
 

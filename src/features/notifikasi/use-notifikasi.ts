@@ -7,6 +7,7 @@ import {
   ambilTokenPerangkat,
   hapusTokenPerangkat,
   mintaIzinNotifikasi,
+  siapkanSaluranAndroid,
   simpanTokenPerangkat,
 } from '@/lib/notifikasi';
 
@@ -28,6 +29,9 @@ export function useNotifikasi(userId: string | null): void {
     let dibatalkan = false;
 
     async function daftarkan() {
+      await siapkanSaluranAndroid();
+      if (dibatalkan) return;
+
       const diizinkan = await mintaIzinNotifikasi();
       if (!diizinkan || dibatalkan) return;
 
