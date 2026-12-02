@@ -20,6 +20,8 @@ import {
   type HasilAuth,
   type HasilAksiAuth,
 } from '@/lib/auth';
+import { db } from '@/lib/firebase';
+import { hapusTokenPerangkatAktif } from '@/lib/notifikasi';
 
 import type { User } from '@/types';
 
@@ -153,6 +155,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // LOGOUT
 
   const logout = useCallback(async (): Promise<HasilAksiAuth> => {
+    await hapusTokenPerangkatAktif(db);
     const hasil = await keluarAkun();
 
     if (hasil.ok) {
