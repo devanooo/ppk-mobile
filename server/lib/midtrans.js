@@ -7,6 +7,7 @@
 // Server Key), sesuai dokumentasi Midtrans. Tanpa Server Key, tidak ada
 // signature yang sah — jangan sampai callback diproses tanpa kunci.
 
+/* global Buffer */
 const crypto = require('crypto');
 
 // Lunas. `capture` hanya lunas bila fraud check lolos.
@@ -15,7 +16,11 @@ const STATUS_GAGAL = new Set(['deny', 'cancel', 'expire', 'failure']);
 
 function signatureSah(
   { order_id, status_code, gross_amount, signature_key },
-  serverKey = process.env.MIDTRANS_SERVER_KEY,
+  serverKey = (
+    process.env.MIDTRANS_SIGNATURE_KEY ||
+    process.env.MIDTRANS_SERVER_KEY ||
+    ''
+  ).trim(),
 ) {
   if (!serverKey || !signature_key) return false;
   if (typeof order_id !== 'string' || typeof status_code !== 'string') {

@@ -18,6 +18,7 @@ import type { TagihanFirestore } from '@/types/firestore';
 
 import { auth } from './firebase';
 import { pesanDariGalat } from './izin-aturan';
+import { kirimEventNotifikasi } from './notifikasi';
 import { urutkanTagihan, type Tagihan } from './tagihan';
 
 const URL_ENDPOINT = process.env.EXPO_PUBLIC_NOTIFIKASI_URL;
@@ -112,6 +113,13 @@ export async function picuTagihanTerlambat({
         ok: false,
         pesan: badan?.pesan || 'Gagal memeriksa tagihan keterlambatan',
       };
+    }
+
+    if (badan.dibuat && typeof badan.tagihanId === 'string' && badan.tagihanId) {
+      void kirimEventNotifikasi({
+        tipe: 'tagihan-baru',
+        tagihanId: badan.tagihanId,
+      });
     }
 
     return {
