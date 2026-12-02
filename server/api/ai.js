@@ -13,7 +13,7 @@
 // BR-S4-23. Hasil AI hanya informasi pendukung Asprak (BR-S4-22).
 
 const { admin, db, pemanggilDari } = require('../lib/admin');
-const { analisisIzin } = require('../lib/ai');
+const { analisisIzinLengkap } = require('../lib/ai');
 const { apakahAsprakSesi } = require('../lib/penugasan');
 
 const KOLEKSI_SESI = 'sesi';
@@ -95,7 +95,7 @@ async function tangani(req, res) {
     return;
   }
 
-  const hasil = analisisIzin(alasan);
+  const hasil = await analisisIzinLengkap(alasan);
   const dianalisisPada = new Date();
 
   const hasilAnalisisAi =
