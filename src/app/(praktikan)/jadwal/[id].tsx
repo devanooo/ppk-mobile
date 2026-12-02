@@ -52,12 +52,6 @@ export default function DetailSesiPraktikanRoute() {
       }
       onKembali={kembali}
       onLihatPeta={hasil.sesi?.labId ? lihatPeta : undefined}
-      onScanQr={() =>
-        router.push({
-          pathname: '/(praktikan)/jadwal/pindai',
-          params: { id: sesiId },
-        })
-      }
       profil={<MenuProfilPraktikan />}
       sesi={hasil.sesi}
       status={hasil.status}

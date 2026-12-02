@@ -27,7 +27,6 @@ type DetailSesiScreenProps = {
   status: StatusMuat;
   pesanGalat?: string;
   onKembali: () => void;
-  onScanQr: () => void;
   onAjukanIzin?: () => void;
   onLihatPeta?: () => void;
   profil?: ReactNode;
@@ -46,7 +45,6 @@ export function DetailSesiScreen({
   status,
   pesanGalat,
   onKembali,
-  onScanQr,
   onAjukanIzin,
   onLihatPeta,
   profil,
@@ -87,7 +85,6 @@ export function DetailSesiScreen({
           <IsiDetail
             onAjukanIzin={onAjukanIzin}
             onLihatPeta={onLihatPeta}
-            onScanQr={onScanQr}
             sesi={sesi}
             statusKehadiran={statusKehadiran}
             waktuHadir={waktuHadir}
@@ -109,14 +106,12 @@ function IsiDetail({
   sesi,
   waktuHadir,
   statusKehadiran,
-  onScanQr,
   onAjukanIzin,
   onLihatPeta,
 }: {
   sesi: DetailSesiPraktikan;
   waktuHadir?: Date;
   statusKehadiran?: StatusKehadiranPresensi;
-  onScanQr: () => void;
   onAjukanIzin?: () => void;
   onLihatPeta?: () => void;
 }) {
@@ -125,13 +120,6 @@ function IsiDetail({
   const sudahDikecualikan =
     statusKehadiran === 'excused-absence';
   const sudahHadir = Boolean(waktuHadir) && !sudahDikecualikan;
-
-  const alasanSesi =
-    sesi.status === 'belum-dibuka'
-      ? 'Sesi belum dibuka'
-      : sesi.status === 'ditutup'
-        ? 'Sesi sudah ditutup'
-        : undefined;
 
   const keteranganPresensi = sudahDikecualikan
     ? 'Izin telah disetujui oleh asisten'
@@ -220,13 +208,6 @@ function IsiDetail({
           <StatusHadir waktu={waktuHadir} />
         ) : (
           <View className="gap-twoHalf">
-            <AppButton
-              disabled={Boolean(alasanSesi)}
-              disabledReason={alasanSesi}
-              label="Scan QR untuk presensi"
-              onPress={onScanQr}
-            />
-
             {onAjukanIzin ? (
               <AppButton
                 label="Ajukan izin"
