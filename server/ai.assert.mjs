@@ -14,8 +14,11 @@ const {
   LABEL_SENTIMEN,
   PESAN_AI_SERVER,
   analisisIzin,
+  analisisIzinLengkap,
   analisisSentimenIzin,
   klasifikasiKategoriIzin,
+  klasifikasiKategoriLlm,
+  normalisasiKategoriLlm,
 } = require('./lib/ai.js');
 
 let jumlah = 0;
@@ -148,6 +151,79 @@ pastikan(
 pastikan(
   gabunganKosong.klasifikasiStatus === 'gagal',
   'gabungan kosong berstatus gagal',
+);
+
+// --- Pemisahan kategori LLM eksternal dan sentimen model lokal ---
+pastikan(
+  normalisasiKategoriLlm('  `Keadaan Keluarga.` ') === 'keadaan-keluarga',
+  'normalisasi jawaban LLM membersihkan tanda baca dan spasi',
+);
+pastikan(
+  normalisasiKategoriLlm('bukan kategori') === undefined,
+  'jawaban LLM di luar daftar ditolak',
+);
+
+const envLlm = {
+  AI_BASE_URL: 'https://llm.contoh.id',
+  AI_API_KEY: 'kunci-uji',
+  AI_MODEL: 'gpt-5.6',
+};
+
+const kategoriDariLlm = await klasifikasiKategoriLlm('Ada urusan mendadak', {
+  env: envLlm,
+  fetchImpl: async () => ({
+    ok: true,
+    json: async () => ({
+      choices: [{ message: { content: 'kegiatan-kampus' } }],
+    }),
+  }),
+});
+pastikan(
+  kategoriDariLlm === 'kegiatan-kampus',
+  'klasifikasiKategoriLlm memakai kategori dari respons LLM',
+);
+
+const fallbackGagalHttp = await klasifikasiKategoriLlm(
+  'Saya demam tinggi hari ini',
+  {
+    env: envLlm,
+    fetchImpl: async () => ({ ok: false, status: 503 }),
+  },
+);
+pastikan(
+  fallbackGagalHttp === 'sakit',
+  'klasifikasiKategoriLlm fallback ke kata kunci lokal saat HTTP gagal',
+);
+
+const fallbackTanpaEnv = await klasifikasiKategoriLlm(
+  'Ada acara keluarga besar',
+  { env: {} },
+);
+pastikan(
+  fallbackTanpaEnv === 'keadaan-keluarga',
+  'klasifikasiKategoriLlm fallback ke kata kunci lokal saat env kosong',
+);
+
+const lengkap = await analisisIzinLengkap(
+  'Saya kurang enak badan dan penjelasan materi sulit dipahami',
+  {
+    env: envLlm,
+    fetchImpl: async () => ({
+      ok: true,
+      json: async () => ({
+        choices: [{ message: { content: 'sakit' } }],
+      }),
+    }),
+  },
+);
+pastikan(lengkap.ok === true, 'analisisIzinLengkap tetap selesai');
+pastikan(
+  lengkap.kategoriAi === 'sakit',
+  'analisisIzinLengkap memakai kategori dari LLM',
+);
+pastikan(
+  lengkap.hasilAnalisisAi && LABEL_SENTIMEN.includes(lengkap.hasilAnalisisAi.label),
+  'analisisIzinLengkap tetap memakai model sentimen lokal',
 );
 
 console.log(`OK ${jumlah} pemeriksaan AI server`);
