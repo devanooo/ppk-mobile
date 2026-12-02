@@ -2,6 +2,7 @@
 import { Text, View } from 'react-native';
 
 import { AppButton, StatusBadge } from '@/components/ui';
+import { useWaktuSekarang } from '@/hooks/use-waktu-sekarang';
 import { validasiWaktuBukaSesi, validasiWaktuTutupSesi } from '@/lib/sesi';
 
 import { tanggalPanjang } from './format-edit-sesi';
@@ -31,9 +32,10 @@ export function KartuSesi({
   onBuka,
   onTutup,
 }: KartuSesiProps) {
+  const sekarang = useWaktuSekarang();
   const badge = BADGE[sesi.status];
-  const validasiBuka = validasiWaktuBukaSesi(sesi);
-  const validasiTutup = validasiWaktuTutupSesi(sesi);
+  const validasiBuka = validasiWaktuBukaSesi(sesi, sekarang);
+  const validasiTutup = validasiWaktuTutupSesi(sesi, sekarang);
 
   return (
     <View className="rounded-lg bg-background p-three">
@@ -56,6 +58,7 @@ export function KartuSesi({
       {sesi.status === 'belum-dibuka' ? (
         <View className="mt-three">
           <AppButton
+            accessibilityLabel={`Buka sesi ${sesi.namaKelas}`}
             fullWidth
             disabled={memproses || !validasiBuka.ok}
             label={memproses ? 'Memproses...' : 'Buka Sesi'}
@@ -73,6 +76,7 @@ export function KartuSesi({
       {sesi.status === 'dibuka' ? (
         <View className="mt-three">
           <AppButton
+            accessibilityLabel={`Tutup sesi ${sesi.namaKelas}`}
             fullWidth
             disabled={memproses || !validasiTutup.ok}
             label={memproses ? 'Memproses...' : 'Tutup Sesi'}

@@ -245,18 +245,78 @@ test("Praktikan tidak dapat membuat data lab", async () => {
 // SESI
 // --------------------------------------------------
 
-test("Asprak yang ditugaskan dapat membuat sesi", async () => {
-  await seedDasar();
+function dalamJamOperasionalWibSekarang() {
+  const wib = new Date(Date.now() + 7 * 60 * 60 * 1000);
+  const totalMenit = wib.getUTCHours() * 60 + wib.getUTCMinutes();
+  return totalMenit >= 7 * 60 && totalMenit <= 21 * 60;
+}
+
+test("Aslab pengelola dapat membuat, mengubah, dan menghapus sesi belum dibuka dalam jam 07:00-21:00", async () => {
+  await seedDasar({ sesiStatus: "belum-dibuka" });
+
+  const db = testEnv.authenticatedContext("a1").firestore();
+
+  await assertSucceeds(
+    setDoc(doc(db, "sesi/sesi-baru"), {
+      ...dataSesi,
+      jamMulai: "07:00",
+      jamSelesai: "21:00",
+      status: "belum-dibuka",
+      dibuatPada: serverTimestamp(),
+    })
+  );
+
+  await assertFails(
+    setDoc(doc(db, "sesi/sesi-pagi-dini"), {
+      ...dataSesi,
+      jamMulai: "06:59",
+      jamSelesai: "09:00",
+      status: "belum-dibuka",
+      dibuatPada: serverTimestamp(),
+    })
+  );
+
+  await assertFails(
+    setDoc(doc(db, "sesi/sesi-malam-lewat"), {
+      ...dataSesi,
+      jamMulai: "19:00",
+      jamSelesai: "21:01",
+      status: "belum-dibuka",
+      dibuatPada: serverTimestamp(),
+    })
+  );
+
+  await assertSucceeds(
+    updateDoc(doc(db, "sesi/s1"), {
+      jamMulai: "09:00",
+      jamSelesai: "11:00",
+    })
+  );
+
+  await assertSucceeds(deleteDoc(doc(db, "sesi/s1")));
+});
+
+test("Asprak tidak dapat membuat, mengedit jadwal, atau menghapus sesi", async () => {
+  await seedDasar({ sesiStatus: "belum-dibuka" });
 
   const db = testEnv.authenticatedContext("ap1").firestore();
 
-  await assertSucceeds(
+  await assertFails(
     setDoc(doc(db, "sesi/sesi-baru"), {
       ...dataSesi,
       status: "belum-dibuka",
       dibuatPada: serverTimestamp(),
     })
   );
+
+  await assertFails(
+    updateDoc(doc(db, "sesi/s1"), {
+      jamMulai: "09:00",
+      jamSelesai: "11:00",
+    })
+  );
+
+  await assertFails(deleteDoc(doc(db, "sesi/s1")));
 });
 
 test("Praktikan tidak dapat membuat sesi", async () => {
@@ -273,15 +333,32 @@ test("Praktikan tidak dapat membuat sesi", async () => {
   );
 });
 
-test("Asprak dapat membuka sesi yang belum dibuka", async () => {
+test("Asprak membuka sesi mengikuti jam operasional WIB dan selalu dapat menutup sesi dibuka", async () => {
   await seedDasar({ sesiStatus: "belum-dibuka" });
 
   const db = testEnv.authenticatedContext("ap1").firestore();
+  const buka = updateDoc(doc(db, "sesi/s1"), {
+    status: "dibuka",
+    dibukaPada: serverTimestamp(),
+  });
+
+  if (dalamJamOperasionalWibSekarang()) {
+    await assertSucceeds(buka);
+  } else {
+    await assertFails(buka);
+  }
+
+  await seed({
+    "sesi/s2": {
+      ...dataSesi,
+      status: "dibuka",
+    },
+  });
 
   await assertSucceeds(
-    updateDoc(doc(db, "sesi/s1"), {
-      status: "dibuka",
-      dibukaPada: serverTimestamp(),
+    updateDoc(doc(db, "sesi/s2"), {
+      status: "ditutup",
+      ditutupPada: serverTimestamp(),
     })
   );
 });

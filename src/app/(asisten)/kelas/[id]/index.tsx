@@ -284,7 +284,7 @@ export default function KelolaSesiRoute() {
             ) : (
               <EmptyState
                 judul="Belum ada sesi"
-                deskripsi="Sesi praktikum yang dibuat untuk kelas ini akan muncul di sini."
+                deskripsi="Jadwal sesi praktikum yang dibuat Aslab untuk kelas ini akan muncul di sini."
               />
             )
           }

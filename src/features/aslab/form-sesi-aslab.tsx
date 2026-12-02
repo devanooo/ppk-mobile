@@ -40,6 +40,7 @@ import {
   type HasilAksiSesi,
   type SesiFirestore,
 } from '@/lib/sesi';
+import { konversiMenitJam } from '@/lib/validasi';
 
 export type DataSesiFormAslab = {
   hari: string;
@@ -114,17 +115,30 @@ export function FormSesiAslab({
       berikut.tanggal = 'Tanggal tidak valid.';
     }
 
+    const menitMulai = jamMulai ? konversiMenitJam(jamMulai) : null;
+    const menitSelesai = jamSelesai ? konversiMenitJam(jamSelesai) : null;
+
     if (!jamMulai) {
       berikut.jamMulai = 'Jam mulai wajib diisi.';
-    } else if (!jamValid(jamMulai)) {
+    } else if (!jamValid(jamMulai) || menitMulai === null) {
       berikut.jamMulai = 'Gunakan format 24 jam, mis. 08:00.';
+    } else if (menitMulai < 7 * 60 || menitMulai > 21 * 60) {
+      berikut.jamMulai = 'Jam mulai harus antara pukul 07.00 sampai 21.00 WIB.';
     }
 
     if (!jamSelesai) {
       berikut.jamSelesai = 'Jam selesai wajib diisi.';
-    } else if (!jamValid(jamSelesai)) {
+    } else if (!jamValid(jamSelesai) || menitSelesai === null) {
       berikut.jamSelesai = 'Gunakan format 24 jam, mis. 10:00.';
-    } else if (jamMulai && jamValid(jamMulai) && jamMulai >= jamSelesai) {
+    } else if (menitSelesai < 7 * 60 || menitSelesai > 21 * 60) {
+      berikut.jamSelesai =
+        'Jam selesai harus antara pukul 07.00 sampai 21.00 WIB.';
+    } else if (
+      !berikut.jamMulai &&
+      jamMulai &&
+      jamValid(jamMulai) &&
+      jamMulai >= jamSelesai
+    ) {
       berikut.jamSelesai = 'Jam selesai harus setelah jam mulai.';
     }
 
@@ -321,6 +335,10 @@ export function FormSesiAslab({
               />
             </View>
           </View>
+
+          <Text className="text-caption text-textSecondary">
+            Jam operasional sesi berlaku pukul 07.00 sampai 21.00 WIB (Asia/Jakarta).
+          </Text>
 
           {pickerAktif === 'mulai' && Platform.OS !== 'web' ? (
             <PemilihJam

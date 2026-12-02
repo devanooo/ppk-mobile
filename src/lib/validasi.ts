@@ -55,6 +55,158 @@ export function validasiBilanganBulatRentang(
 
 const POLA_JAM_HH_MM = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
+export const ZONA_WAKTU_OPERASIONAL_SESI = 'Asia/Jakarta';
+export const OFFSET_WIB_MENIT = 7 * 60;
+export const JAM_MINIMAL_OPERASIONAL_SESI = '07:00';
+export const JAM_MAKSIMAL_OPERASIONAL_SESI = '21:00';
+
+const MENIT_MINIMAL_OPERASIONAL = 7 * 60;
+const MENIT_MAKSIMAL_OPERASIONAL = 21 * 60;
+
+export type WaktuJakarta = {
+  tahun: number;
+  bulan: number;
+  hari: number;
+  jam: number;
+  menit: number;
+  detik: number;
+  totalMenit: number;
+  teksJam: string;
+};
+
+/** Mengubah teks jam `HH:mm` menjadi jumlah menit sejak 00:00. */
+export function konversiMenitJam(jam: string): number | null {
+  const cocok = POLA_JAM_HH_MM.exec(jam.trim());
+  if (!cocok) return null;
+
+  return Number(cocok[1]) * 60 + Number(cocok[2]);
+}
+
+/** Mengambil komponen tanggal dan waktu pada zona `Asia/Jakarta` (WIB, UTC+7). */
+export function waktuJakarta(tanggal: Date = new Date()): WaktuJakarta {
+  const wib = new Date(tanggal.getTime() + OFFSET_WIB_MENIT * 60_000);
+  const jam = wib.getUTCHours();
+  const menit = wib.getUTCMinutes();
+
+  return {
+    tahun: wib.getUTCFullYear(),
+    bulan: wib.getUTCMonth() + 1,
+    hari: wib.getUTCDate(),
+    jam,
+    menit,
+    detik: wib.getUTCSeconds(),
+    totalMenit: jam * 60 + menit,
+    teksJam: `${String(jam).padStart(2, '0')}.${String(menit).padStart(2, '0')}`,
+  };
+}
+
+/** Mengubah pasangan `YYYY-MM-DD` dan `HH:mm` menjadi Date pada zona `Asia/Jakarta`. */
+export function keTanggalWaktuJakarta(tanggal: string, jam: string): Date | null {
+  const cocokTanggal = /^(\d{4})-(\d{2})-(\d{2})$/.exec(tanggal.trim());
+  const cocokJam = POLA_JAM_HH_MM.exec(jam.trim());
+
+  if (!cocokTanggal || !cocokJam) return null;
+
+  const tahun = Number(cocokTanggal[1]);
+  const bulan = Number(cocokTanggal[2]);
+  const hari = Number(cocokTanggal[3]);
+  const pukul = Number(cocokJam[1]);
+  const menit = Number(cocokJam[2]);
+
+  const tanggalValid = new Date(Date.UTC(tahun, bulan - 1, hari));
+  if (
+    tanggalValid.getUTCFullYear() !== tahun ||
+    tanggalValid.getUTCMonth() !== bulan - 1 ||
+    tanggalValid.getUTCDate() !== hari
+  ) {
+    return null;
+  }
+
+  const hasil = new Date(
+    Date.UTC(tahun, bulan - 1, hari, pukul, menit, 0, 0) -
+      OFFSET_WIB_MENIT * 60_000,
+  );
+
+  return Number.isNaN(hasil.getTime()) ? null : hasil;
+}
+
+/** Memvalidasi bahwa waktu saat ini di `Asia/Jakarta` berada dalam 07.00-21.00 WIB. */
+export function validasiJamOperasionalBukaSesi(
+  sekarang: Date = new Date(),
+): { ok: boolean; pesan: string } {
+  if (Number.isNaN(sekarang.getTime())) {
+    return { ok: false, pesan: 'Waktu sistem tidak valid.' };
+  }
+
+  const wib = waktuJakarta(sekarang);
+
+  if (wib.totalMenit < MENIT_MINIMAL_OPERASIONAL) {
+    return {
+      ok: false,
+      pesan: `Pembukaan sesi belum tersedia. Sesi hanya dapat dibuka pukul 07.00 sampai 21.00 WIB (saat ini pukul ${wib.teksJam} WIB).`,
+    };
+  }
+
+  if (wib.totalMenit > MENIT_MAKSIMAL_OPERASIONAL) {
+    return {
+      ok: false,
+      pesan: `Batas waktu pembukaan sesi telah berakhir. Sesi hanya dapat dibuka pukul 07.00 sampai 21.00 WIB (saat ini pukul ${wib.teksJam} WIB).`,
+    };
+  }
+
+  return { ok: true, pesan: 'Berada dalam jam operasional pembukaan sesi' };
+}
+
+/** Memvalidasi jam mulai dan selesai jadwal sesi berada dalam 07.00-21.00 WIB. */
+export function validasiRentangJamOperasionalSesi(
+  jamMulai: string,
+  jamSelesai: string,
+): { ok: boolean; pesan: string } {
+  const menitMulai = konversiMenitJam(jamMulai);
+  const menitSelesai = konversiMenitJam(jamSelesai);
+
+  if (menitMulai === null || menitSelesai === null) {
+    return { ok: false, pesan: 'Format jam tidak valid' };
+  }
+
+  if (menitMulai < MENIT_MINIMAL_OPERASIONAL) {
+    return {
+      ok: false,
+      pesan: 'Jam mulai sesi tidak boleh sebelum pukul 07.00 WIB.',
+    };
+  }
+
+  if (menitMulai > MENIT_MAKSIMAL_OPERASIONAL) {
+    return {
+      ok: false,
+      pesan: 'Jam mulai sesi tidak boleh melewati pukul 21.00 WIB.',
+    };
+  }
+
+  if (menitSelesai < MENIT_MINIMAL_OPERASIONAL) {
+    return {
+      ok: false,
+      pesan: 'Jam selesai sesi tidak boleh sebelum pukul 07.00 WIB.',
+    };
+  }
+
+  if (menitSelesai > MENIT_MAKSIMAL_OPERASIONAL) {
+    return {
+      ok: false,
+      pesan: 'Jam selesai sesi tidak boleh melewati pukul 21.00 WIB.',
+    };
+  }
+
+  if (menitMulai >= menitSelesai) {
+    return {
+      ok: false,
+      pesan: 'Jam selesai harus setelah jam mulai',
+    };
+  }
+
+  return { ok: true, pesan: 'Data sesi valid' };
+}
+
 export function validasiJamSesi(
   jamMinimal: string,
   jamMaksimal: string,

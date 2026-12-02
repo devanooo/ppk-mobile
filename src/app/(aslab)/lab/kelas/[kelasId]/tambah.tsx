@@ -25,7 +25,7 @@ export default function TambahSesiAslabRoute() {
     user?.mataKuliahId,
   );
   const { data: daftarLab } = useDaftarLaboratorium(user?.mataKuliahId);
-  const { buatSesi } = useSesiKelasAslab(kelasId);
+  const { buatSesi } = useSesiKelasAslab(kelasId, user?.id);
 
   const kelas = daftarKelas.find((item) => item.id === kelasId);
 

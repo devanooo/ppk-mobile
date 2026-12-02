@@ -16,6 +16,25 @@ import {
 } from 'firebase/firestore';
 
 import { pesanDariGalat } from './izin-aturan';
+import {
+  JAM_MAKSIMAL_OPERASIONAL_SESI,
+  JAM_MINIMAL_OPERASIONAL_SESI,
+  ZONA_WAKTU_OPERASIONAL_SESI,
+  keTanggalWaktuJakarta,
+  validasiJamOperasionalBukaSesi,
+  validasiRentangJamOperasionalSesi,
+  waktuJakarta,
+} from './validasi';
+
+export {
+  JAM_MAKSIMAL_OPERASIONAL_SESI,
+  JAM_MINIMAL_OPERASIONAL_SESI,
+  ZONA_WAKTU_OPERASIONAL_SESI,
+  keTanggalWaktuJakarta,
+  validasiJamOperasionalBukaSesi,
+  validasiRentangJamOperasionalSesi,
+  waktuJakarta,
+};
 
 export type StatusSesi = 'belum-dibuka' | 'dibuka' | 'ditutup';
 
@@ -157,18 +176,12 @@ export function validasiWaktuSesi(data: DataWaktuSesi): HasilAksiSesi {
     return { ok: false, pesan: 'Format jam tidak valid' };
   }
 
-  if (data.jamMulai >= data.jamSelesai) {
-    return {
-      ok: false,
-      pesan: 'Jam selesai harus setelah jam mulai',
-    };
-  }
-
-  return { ok: true, pesan: 'Data sesi valid' };
+  return validasiRentangJamOperasionalSesi(data.jamMulai, data.jamSelesai);
 }
 
 const TOLERANSI_BUKA_MENIT = 15;
 
+/** Boleh membuka sesi pada pukul 07.00-21.00 WIB (Asia/Jakarta) dan dalam rentang 15 menit sebelum jam mulai sampai jam selesai. */
 function keTanggalWaktu(tanggal: string, jam: string): Date | null {
   const cocokTanggal = /^(\d{4})-(\d{2})-(\d{2})$/.exec(tanggal);
   const cocokJam = /^(\d{2}):(\d{2})$/.exec(jam);
@@ -214,11 +227,16 @@ export function validasiWaktuBukaSesi(
   sesi: Pick<SesiFirestore, 'tanggal' | 'jamMulai' | 'jamSelesai'>,
   sekarang: Date = new Date(),
 ): HasilAksiSesi {
-  const mulai = keTanggalWaktu(sesi.tanggal, sesi.jamMulai);
-  const selesai = keTanggalWaktu(sesi.tanggal, sesi.jamSelesai);
+  const mulai = keTanggalWaktuJakarta(sesi.tanggal, sesi.jamMulai);
+  const selesai = keTanggalWaktuJakarta(sesi.tanggal, sesi.jamSelesai);
 
   if (!mulai || !selesai) {
     return { ok: false, pesan: 'Jadwal sesi tidak valid' };
+  }
+
+  const cekJamOperasional = validasiJamOperasionalBukaSesi(sekarang);
+  if (!cekJamOperasional.ok) {
+    return cekJamOperasional;
   }
 
   const batasAwal = new Date(mulai.getTime() - TOLERANSI_BUKA_MENIT * 60_000);
@@ -226,52 +244,45 @@ export function validasiWaktuBukaSesi(
   if (sekarang < batasAwal) {
     return {
       ok: false,
-      pesan: `Sesi belum bisa dibuka. Jadwal mulai pukul ${sesi.jamMulai}.`,
+      pesan: `Sesi belum bisa dibuka. Jadwal mulai pukul ${sesi.jamMulai} WIB.`,
     };
   }
 
   if (sekarang > selesai) {
     return {
       ok: false,
-      pesan: `Waktu sesi sudah berakhir pukul ${sesi.jamSelesai}.`,
+      pesan: `Waktu sesi sudah berakhir pukul ${sesi.jamSelesai} WIB.`,
     };
   }
 
   return { ok: true, pesan: 'Sesi dapat dibuka' };
 }
 
-/** Boleh menutup sesi mulai jam mulai sampai akhir hari pada tanggal sesi. */
+/** Boleh menutup sesi mulai jam mulai sampai akhir hari pada tanggal sesi (Asia/Jakarta). */
 export function validasiWaktuTutupSesi(
   sesi: Pick<SesiFirestore, 'tanggal' | 'jamMulai' | 'jamSelesai'>,
   sekarang: Date = new Date(),
 ): HasilAksiSesi {
-  const mulai = keTanggalWaktu(sesi.tanggal, sesi.jamMulai);
+  const mulai = keTanggalWaktuJakarta(sesi.tanggal, sesi.jamMulai);
+  const awalAkhirHari = keTanggalWaktuJakarta(sesi.tanggal, '23:59');
 
-  if (!mulai) {
+  if (!mulai || !awalAkhirHari) {
     return { ok: false, pesan: 'Jadwal sesi tidak valid' };
   }
 
   if (sekarang < mulai) {
     return {
       ok: false,
-      pesan: `Sesi belum dimulai. Jadwal mulai pukul ${sesi.jamMulai}.`,
+      pesan: `Sesi belum dimulai. Jadwal mulai pukul ${sesi.jamMulai} WIB.`,
     };
   }
 
-  const akhirHari = new Date(
-    mulai.getFullYear(),
-    mulai.getMonth(),
-    mulai.getDate(),
-    23,
-    59,
-    59,
-    999,
-  );
+  const akhirHari = new Date(awalAkhirHari.getTime() + 59_999);
 
   if (sekarang > akhirHari) {
     return {
       ok: false,
-      pesan: `Batas menutup sesi sudah lewat pukul ${formatJam(akhirHari)}.`,
+      pesan: `Batas menutup sesi sudah lewat pukul ${waktuJakarta(akhirHari).teksJam} WIB.`,
     };
   }
 
@@ -524,7 +535,17 @@ export function dengarkanSesiPraktikan(
 
 
 
-/** Membuat sesi baru pada kelas milik asisten. */
+async function pastikanPeran(
+  db: Firestore,
+  uid: string,
+  peranDiharapkan: 'aslab' | 'asprak',
+): Promise<boolean> {
+  if (!uid.trim()) return false;
+  const snap = await getDoc(doc(db, 'users', uid));
+  return snap.exists() && snap.data()?.peran === peranDiharapkan;
+}
+
+/** Membuat sesi baru (hanya diizinkan untuk peran Aslab). */
 export async function buatSesi({
   db,
   ...data
@@ -535,6 +556,14 @@ export async function buatSesi({
   if (!validasi.ok) return validasi;
 
   try {
+    const adalahAslab = await pastikanPeran(db, data.asistenId, 'aslab');
+    if (!adalahAslab) {
+      return {
+        ok: false,
+        pesan: 'Jadwal sesi hanya dapat ditambahkan oleh Aslab.',
+      };
+    }
+
     const dokumenKelas = await getDoc(
       doc(db, 'kelas', data.kelasId),
     );
@@ -568,7 +597,7 @@ export async function buatSesi({
   }
 }
 
-/** Mengubah sesi yang belum dibuka. */
+/** Mengubah sesi yang belum dibuka (hanya diizinkan untuk peran Aslab). */
 export async function ubahSesi({
   db,
   sesiId,
@@ -597,6 +626,14 @@ export async function ubahSesi({
   if (!validasi.ok) return validasi;
 
   try {
+    const adalahAslab = await pastikanPeran(db, asistenId, 'aslab');
+    if (!adalahAslab) {
+      return {
+        ok: false,
+        pesan: 'Jadwal sesi hanya dapat diubah oleh Aslab.',
+      };
+    }
+
     await runTransaction(db, async (transaksi) => {
       const rujukan = doc(db, 'sesi', sesiId);
       const dokumen = await transaksi.get(rujukan);
@@ -650,7 +687,7 @@ export async function ubahSesi({
   }
 }
 
-/** Menghapus sesi yang belum dibuka dan tidak memiliki data terkait. */
+/** Menghapus sesi yang belum dibuka dan tidak memiliki data terkait (hanya Aslab). */
 export async function hapusSesi({
   db,
   sesiId,
@@ -661,6 +698,14 @@ export async function hapusSesi({
   asistenId: string;
 }): Promise<HasilAksiSesi> {
   try {
+    const adalahAslab = await pastikanPeran(db, asistenId, 'aslab');
+    if (!adalahAslab) {
+      return {
+        ok: false,
+        pesan: 'Jadwal sesi hanya dapat dihapus oleh Aslab.',
+      };
+    }
+
     const rujukanSesi = doc(db, 'sesi', sesiId);
 
     const [dataPresensi, dataIzin] = await Promise.all([
@@ -738,22 +783,37 @@ export async function hapusSesi({
   }
 }
 
-/** Membuka sesi yang statusnya masih belum dibuka. */
+/** Membuka sesi yang statusnya masih belum dibuka oleh Asprak pada jam operasional WIB. */
 export async function bukaSesi({
   db,
   sesiId,
   asistenId,
+  sekarang = new Date(),
 }: {
   db: Firestore;
   sesiId: string;
   asistenId: string;
+  sekarang?: Date;
 }): Promise<HasilAksiSesi> {
+  const cekJamOperasional = validasiJamOperasionalBukaSesi(sekarang);
+  if (!cekJamOperasional.ok) {
+    return cekJamOperasional;
+  }
+
   let pesanValidasi = '';
 
   try {
     await runTransaction(db, async (transaksi) => {
       const rujukan = doc(db, 'sesi', sesiId);
-      const dokumen = await transaksi.get(rujukan);
+      const rujukanPengguna = doc(db, 'users', asistenId);
+      const [dokumen, dokumenPengguna] = await Promise.all([
+        transaksi.get(rujukan),
+        transaksi.get(rujukanPengguna),
+      ]);
+
+      if (!dokumenPengguna.exists() || dokumenPengguna.data().peran !== 'asprak') {
+        throw new Error('BUKAN_ASPRAK');
+      }
 
       if (!dokumen.exists()) {
         throw new Error('SESI_TIDAK_DITEMUKAN');
@@ -769,11 +829,14 @@ export async function bukaSesi({
         throw new Error('TRANSISI_TIDAK_VALID');
       }
 
-      const validasi = validasiWaktuBukaSesi({
-        tanggal: String(sesi.tanggal ?? ''),
-        jamMulai: String(sesi.jamMulai ?? ''),
-        jamSelesai: String(sesi.jamSelesai ?? ''),
-      });
+      const validasi = validasiWaktuBukaSesi(
+        {
+          tanggal: String(sesi.tanggal ?? ''),
+          jamMulai: String(sesi.jamMulai ?? ''),
+          jamSelesai: String(sesi.jamSelesai ?? ''),
+        },
+        sekarang,
+      );
 
       if (!validasi.ok) {
         pesanValidasi = validasi.pesan;
@@ -789,6 +852,13 @@ export async function bukaSesi({
     return { ok: true, pesan: 'Sesi berhasil dibuka' };
   } catch (galat) {
     if (galat instanceof Error) {
+      if (galat.message === 'BUKAN_ASPRAK') {
+        return {
+          ok: false,
+          pesan: 'Hanya Asprak yang berwenang membuka sesi.',
+        };
+      }
+
       if (galat.message === 'WAKTU_TIDAK_VALID') {
         return { ok: false, pesan: pesanValidasi };
       }
@@ -816,22 +886,32 @@ export async function bukaSesi({
   }
 }
 
-/** Menutup sesi yang sedang dibuka. */
+/** Menutup sesi yang sedang dibuka oleh Asprak. */
 export async function tutupSesi({
   db,
   sesiId,
   asistenId,
+  sekarang = new Date(),
 }: {
   db: Firestore;
   sesiId: string;
   asistenId: string;
+  sekarang?: Date;
 }): Promise<HasilAksiSesi> {
   let pesanValidasi = '';
 
   try {
     await runTransaction(db, async (transaksi) => {
       const rujukan = doc(db, 'sesi', sesiId);
-      const dokumen = await transaksi.get(rujukan);
+      const rujukanPengguna = doc(db, 'users', asistenId);
+      const [dokumen, dokumenPengguna] = await Promise.all([
+        transaksi.get(rujukan),
+        transaksi.get(rujukanPengguna),
+      ]);
+
+      if (!dokumenPengguna.exists() || dokumenPengguna.data().peran !== 'asprak') {
+        throw new Error('BUKAN_ASPRAK');
+      }
 
       if (!dokumen.exists()) {
         throw new Error('SESI_TIDAK_DITEMUKAN');
@@ -847,11 +927,14 @@ export async function tutupSesi({
         throw new Error('TRANSISI_TIDAK_VALID');
       }
 
-      const validasi = validasiWaktuTutupSesi({
-        tanggal: String(sesi.tanggal ?? ''),
-        jamMulai: String(sesi.jamMulai ?? ''),
-        jamSelesai: String(sesi.jamSelesai ?? ''),
-      });
+      const validasi = validasiWaktuTutupSesi(
+        {
+          tanggal: String(sesi.tanggal ?? ''),
+          jamMulai: String(sesi.jamMulai ?? ''),
+          jamSelesai: String(sesi.jamSelesai ?? ''),
+        },
+        sekarang,
+      );
 
       if (!validasi.ok) {
         pesanValidasi = validasi.pesan;
@@ -867,6 +950,13 @@ export async function tutupSesi({
     return { ok: true, pesan: 'Sesi berhasil ditutup' };
   } catch (galat) {
     if (galat instanceof Error) {
+      if (galat.message === 'BUKAN_ASPRAK') {
+        return {
+          ok: false,
+          pesan: 'Hanya Asprak yang berwenang menutup sesi.',
+        };
+      }
+
       if (galat.message === 'WAKTU_TIDAK_VALID') {
         return { ok: false, pesan: pesanValidasi };
       }

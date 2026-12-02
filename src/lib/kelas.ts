@@ -779,10 +779,44 @@ export function dengarkanSesiKelasAslab(
   );
 }
 
+async function verifikasiAksesAslabKelas(
+  db: Firestore,
+  kelasId: string,
+  aslabId?: string,
+): Promise<HasilAksi | null> {
+  if (!aslabId?.trim()) return null;
+
+  const [snapUser, snapKelas] = await Promise.all([
+    getDoc(doc(db, 'users', aslabId).withConverter(userConverter)),
+    getDoc(doc(db, 'kelas', kelasId).withConverter(kelasConverter)),
+  ]);
+
+  if (!snapUser.exists() || snapUser.data().peran !== 'aslab') {
+    return {
+      ok: false,
+      pesan: 'Hanya Aslab yang berwenang mengelola jadwal sesi.',
+    };
+  }
+
+  if (!snapKelas.exists()) {
+    return { ok: false, pesan: 'Kelas tidak ditemukan' };
+  }
+
+  if (snapKelas.data().aslabId !== aslabId) {
+    return {
+      ok: false,
+      pesan: 'Kamu tidak memiliki akses untuk mengelola sesi kelas ini',
+    };
+  }
+
+  return null;
+}
+
 /** Membuat sesi baru untuk suatu kelas oleh Aslab. */
 export async function buatSesiAslab({
   db,
   kelasId,
+  aslabId,
   asistenId,
   hari,
   tanggal,
@@ -796,6 +830,7 @@ export async function buatSesiAslab({
 }: {
   db: Firestore;
   kelasId: string;
+  aslabId?: string;
   asistenId: string;
   hari: string;
   tanggal: string;
@@ -810,6 +845,9 @@ export async function buatSesiAslab({
   }
 
   try {
+    const galatAkses = await verifikasiAksesAslabKelas(db, kelasId, aslabId);
+    if (galatAkses) return galatAkses;
+
     await addDoc(collection(db, 'sesi'), {
       kelasId,
       asistenId,
@@ -836,6 +874,7 @@ export async function buatSesiAslab({
 export async function ubahSesiAslab({
   db,
   sesiId,
+  aslabId,
   hari,
   tanggal,
   jamMulai,
@@ -848,6 +887,7 @@ export async function ubahSesiAslab({
 }: {
   db: Firestore;
   sesiId: string;
+  aslabId?: string;
   hari: string;
   tanggal: string;
   jamMulai: string;
@@ -873,6 +913,21 @@ export async function ubahSesiAslab({
         throw new Error('SESI_TIDAK_DAPAT_DIEDIT');
       }
 
+      if (aslabId?.trim()) {
+        const kelasId = String(dokumen.data().kelasId ?? '');
+        const [snapUser, snapKelas] = await Promise.all([
+          transaksi.get(doc(db, 'users', aslabId).withConverter(userConverter)),
+          transaksi.get(doc(db, 'kelas', kelasId).withConverter(kelasConverter)),
+        ]);
+
+        if (!snapUser.exists() || snapUser.data().peran !== 'aslab') {
+          throw new Error('BUKAN_ASLAB');
+        }
+        if (!snapKelas.exists() || snapKelas.data().aslabId !== aslabId) {
+          throw new Error('BUKAN_PENGELOLA_KELAS');
+        }
+      }
+
       transaksi.update(rujukan, {
         hari: hari.trim(),
         tanggal,
@@ -889,6 +944,18 @@ export async function ubahSesiAslab({
     return { ok: true, pesan: 'Sesi berhasil diperbarui' };
   } catch (galat) {
     if (galat instanceof Error) {
+      if (galat.message === 'BUKAN_ASLAB') {
+        return {
+          ok: false,
+          pesan: 'Hanya Aslab yang berwenang mengelola jadwal sesi.',
+        };
+      }
+      if (galat.message === 'BUKAN_PENGELOLA_KELAS') {
+        return {
+          ok: false,
+          pesan: 'Kamu tidak memiliki akses untuk mengelola sesi kelas ini',
+        };
+      }
       if (galat.message === 'SESI_TIDAK_DITEMUKAN') {
         return { ok: false, pesan: 'Sesi tidak ditemukan' };
       }
@@ -907,9 +974,11 @@ export async function ubahSesiAslab({
 export async function hapusSesiAslab({
   db,
   sesiId,
+  aslabId,
 }: {
   db: Firestore;
   sesiId: string;
+  aslabId?: string;
 }): Promise<HasilAksi> {
   try {
     const [dataPresensi, dataIzin] = await Promise.all([
@@ -937,12 +1006,39 @@ export async function hapusSesiAslab({
         throw new Error('SESI_TIDAK_DAPAT_DIHAPUS');
       }
 
+      if (aslabId?.trim()) {
+        const kelasId = String(dokumen.data().kelasId ?? '');
+        const [snapUser, snapKelas] = await Promise.all([
+          transaksi.get(doc(db, 'users', aslabId).withConverter(userConverter)),
+          transaksi.get(doc(db, 'kelas', kelasId).withConverter(kelasConverter)),
+        ]);
+
+        if (!snapUser.exists() || snapUser.data().peran !== 'aslab') {
+          throw new Error('BUKAN_ASLAB');
+        }
+        if (!snapKelas.exists() || snapKelas.data().aslabId !== aslabId) {
+          throw new Error('BUKAN_PENGELOLA_KELAS');
+        }
+      }
+
       transaksi.delete(rujukan);
     });
 
     return { ok: true, pesan: 'Sesi berhasil dihapus' };
   } catch (galat) {
     if (galat instanceof Error) {
+      if (galat.message === 'BUKAN_ASLAB') {
+        return {
+          ok: false,
+          pesan: 'Hanya Aslab yang berwenang mengelola jadwal sesi.',
+        };
+      }
+      if (galat.message === 'BUKAN_PENGELOLA_KELAS') {
+        return {
+          ok: false,
+          pesan: 'Kamu tidak memiliki akses untuk mengelola sesi kelas ini',
+        };
+      }
       if (galat.message === 'SESI_TIDAK_DITEMUKAN') {
         return { ok: false, pesan: 'Sesi tidak ditemukan' };
       }

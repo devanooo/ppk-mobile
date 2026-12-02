@@ -30,7 +30,7 @@ export default function KelolaSesiAslabRoute() {
     pesanGalat,
     cobaLagi,
     hapusSesi,
-  } = useSesiKelasAslab(kelasId);
+  } = useSesiKelasAslab(kelasId, user?.id);
 
   if (!user || user.peran !== 'aslab') {
     return null;
