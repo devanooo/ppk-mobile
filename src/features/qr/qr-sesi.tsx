@@ -8,21 +8,41 @@ import { buatPayloadQr, encodePayloadQr } from '@/lib/qr';
 
 type QrSesiProps = {
   sesiId: string;
+  /**
+   * Waktu dasar masa berlaku QR: waktu sesi dibuka, atau waktu perpanjangan
+   * setelah QR kedaluwarsa. Dihitung dari sini supaya hide/show tidak
+   * mengulang hitungan dari awal.
+   */
+  mulaiPada?: Date;
+  /**
+   * Memulai masa berlaku baru setelah QR kedaluwarsa. Pemanggil menyimpan
+   * waktu baru di luar komponen ini agar hide/show tidak mengulang hitungan.
+   */
+  onPerpanjang?: () => void;
   /** Nama sesi untuk keterangan di bawah QR. */
   namaSesi?: string;
   className?: string;
 };
 
 /**
- * Menampilkan QR sesi beserta masa berlakunya. QR dibuat ulang saat komponen
- * dipasang atau saat pengguna menekan tombol buat ulang setelah kedaluwarsa.
+ * Menampilkan QR sesi beserta masa berlakunya. Masa berlaku dihitung dari
+ * `mulaiPada`, bukan dari saat komponen dipasang, sehingga menyembunyikan QR
+ * tidak memperpanjangnya. Setelah kedaluwarsa, asisten dapat memulai masa
+ * berlaku baru lewat `onPerpanjang`.
  *
  * Warna QR sengaja memakai hitam dan putih absolut dari palet terang, bukan
  * token tema, karena pemindai membutuhkan kontras penuh dan tidak membaca QR
  * dengan modul terang di atas latar gelap.
  */
-export function QrSesi({ sesiId, namaSesi, className = '' }: QrSesiProps) {
-  const [dibuatPada, setDibuatPada] = useState(() => Date.now());
+export function QrSesi({
+  sesiId,
+  mulaiPada,
+  onPerpanjang,
+  namaSesi,
+  className = '',
+}: QrSesiProps) {
+  const [cadangan] = useState(() => Date.now());
+  const dibuatPada = mulaiPada?.getTime() ?? cadangan;
 
   const payload = useMemo(
     () => buatPayloadQr({ sesiId, sekarang: new Date(dibuatPada) }),
@@ -66,10 +86,10 @@ export function QrSesi({ sesiId, namaSesi, className = '' }: QrSesiProps) {
           : `Berlaku ${menit} menit ${detik} detik lagi.`}
       </Text>
 
-      {kedaluwarsa ? (
+      {kedaluwarsa && onPerpanjang ? (
         <AppButton
           label="Buat QR baru"
-          onPress={() => setDibuatPada(Date.now())}
+          onPress={onPerpanjang}
           variant="secondary"
         />
       ) : null}
