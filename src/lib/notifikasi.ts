@@ -49,7 +49,7 @@ export function pasangHandlerNotifikasi(): void {
     handleNotification: async () => ({
       shouldShowBanner: true,
       shouldShowList: true,
-      shouldPlaySound: false,
+      shouldPlaySound: true,
       shouldSetBadge: false,
     }),
   });
@@ -138,16 +138,6 @@ export async function hapusTokenPerangkat(
   } catch {
     return false;
   }
-}
-
-/** Mengambil token perangkat aktif lalu menghapus dokumennya dari Firestore. */
-export async function hapusTokenPerangkatAktif(
-  db: Firestore,
-): Promise<boolean> {
-  const perangkat = await ambilTokenPerangkat();
-  if (!perangkat) return false;
-
-  return hapusTokenPerangkat(db, perangkat.token);
 }
 
 /**

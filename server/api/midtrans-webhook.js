@@ -11,7 +11,9 @@
 // Payment Notification URL = https://<domain>/api/midtrans-webhook
 
 const { db } = require('../lib/admin');
+const { kirimPushKePenerima } = require('../lib/kirim-push');
 const { aksiUntukTagihan, petakanStatus, signatureSah } = require('../lib/midtrans');
+const { rencanaNotifikasiTagihan } = require('../lib/notifikasi-tagihan');
 
 async function tangani(req, res) {
   if (req.method === 'GET' || req.method === 'HEAD') {
@@ -84,6 +86,8 @@ async function tangani(req, res) {
     ...(status === 'success' ? { diverifikasiPada: sekarang } : {}),
   };
 
+  let tagihanData = null;
+
   await toko.runTransaction(async (transaksi) => {
     const rujukanTagihan = toko.collection('tagihan').doc(pembayaran.tagihanId);
     const tagihanDokumen = await transaksi.get(rujukanTagihan);
@@ -92,9 +96,9 @@ async function tangani(req, res) {
 
     if (!tagihanDokumen.exists) return;
 
-    const tagihan = tagihanDokumen.data();
+    tagihanData = tagihanDokumen.data();
     const aksi = aksiUntukTagihan({
-      statusTagihan: tagihan.status,
+      statusTagihan: tagihanData.status,
       statusBayar: status,
     });
 
@@ -107,6 +111,45 @@ async function tangani(req, res) {
       });
     }
   });
+
+  if ((status === 'success' || status === 'failed') && tagihanData) {
+    const tipeNotif =
+      status === 'success' ? 'pembayaran-berhasil' : 'pembayaran-gagal';
+    let kelas = {};
+
+    if (typeof tagihanData.kelasId === 'string' && tagihanData.kelasId) {
+      try {
+        const kelasDok = await toko
+          .collection('kelas')
+          .doc(tagihanData.kelasId)
+          .get();
+        if (kelasDok.exists) kelas = kelasDok.data();
+      } catch {
+        kelas = {};
+      }
+    }
+
+    const rencana = rencanaNotifikasiTagihan({
+      tipe: tipeNotif,
+      tagihan: { ...tagihanData, id: pembayaran.tagihanId },
+      kelas,
+    });
+
+    if (rencana.ok) {
+      try {
+        await kirimPushKePenerima({
+          db: toko,
+          kunci: rencana.kunci,
+          penerima: rencana.penerima,
+          judul: rencana.pesan.title,
+          isi: rencana.pesan.body,
+          data: { tipe: tipeNotif, tagihanId: rencana.referensiId },
+        });
+      } catch (galatNotif) {
+        console.error('[midtrans-webhook] gagal kirim notifikasi:', galatNotif);
+      }
+    }
+  }
 
   res.status(200).json({ ok: true, status, orderId: order_id });
 }
