@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 
 import type { SesiFirestore } from '@/lib/sesi';
 
-import type { Laboratory } from './types/laboratory';
+import type { CakupanLokasiLab, Laboratory } from './types/laboratory';
 
 export type LabTerpilih = {
   id: string;
@@ -10,6 +10,7 @@ export type LabTerpilih = {
   radiusMeters: number;
   latitude: number;
   longitude: number;
+  cakupanLokasi?: CakupanLokasiLab;
 };
 
 let pilihan: LabTerpilih | null = null;
@@ -27,6 +28,7 @@ export function dariLaboratorium(lab: Laboratory): LabTerpilih {
     radiusMeters: lab.radiusMeters,
     latitude: lab.location.latitude,
     longitude: lab.location.longitude,
+    cakupanLokasi: lab.cakupanLokasi,
   };
 }
 

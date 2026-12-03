@@ -138,7 +138,7 @@ export default function MapsScreen({
       ? `Data lokasi ${
           LABORATORY_OPTIONS.find(
             (option) => option.id === initialLabId,
-          )?.label ?? 'Laboratorium'
+          )?.label ?? initialLabId
         } untuk sesi ini belum tersedia.`
       : undefined;
 
@@ -256,7 +256,7 @@ export default function MapsScreen({
 
     const label =
       LABORATORY_OPTIONS.find((option) => option.id === labId)
-        ?.label ?? 'Laboratorium';
+        ?.label ?? labId;
 
     if (!lab) {
       setPesanPilihLab(

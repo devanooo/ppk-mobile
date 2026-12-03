@@ -210,7 +210,32 @@ pastikan(
   'status sesi dilaporkan sebelum lokasi',
 );
 
-// 12. Semua pesan penolakan berbahasa Indonesia dan tidak kosong.
+// 12. Lab dengan cakupan 'tanpa-batas' melewati pengecekan radius & lokasi.
+const labTanpaBatas = {
+  id: 'lab_jaringan_1',
+  nama: 'Lab Jaringan',
+  latitude: pusat.latitude,
+  longitude: pusat.longitude,
+  radiusMeter: 40,
+  cakupanLokasi: 'tanpa-batas',
+};
+pastikan(
+  validasiPresensi(
+    input({ lab: labTanpaBatas, lokasi: geser(pusat, 5000) }),
+    DEPS,
+  ).ok === true,
+  'lab tanpa-batas tetap lolos meski jauh di luar radius',
+);
+const hasilTanpaLokasi = validasiPresensi(
+  input({ lab: labTanpaBatas, lokasi: null }),
+  DEPS,
+);
+pastikan(
+  hasilTanpaLokasi.ok && hasilTanpaLokasi.jarakMeter === 0,
+  'lab tanpa-batas lolos saat lokasi null dengan jarakMeter = 0',
+);
+
+// 13. Semua pesan penolakan berbahasa Indonesia dan tidak kosong.
 for (const [kode, pesan] of Object.entries(PESAN_TOLAK)) {
   pastikan(typeof pesan === 'string' && pesan.trim().length > 0, `pesan ${kode} terisi`);
 }
