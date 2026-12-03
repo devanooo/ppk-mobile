@@ -567,7 +567,7 @@ export function DistribusiAslabScreen({
                     label="Bulk Insert"
                     onPress={() => setModalBulkPraktikan(true)}
                     size="sm"
-                    variant="secondary"
+                    variant="primary"
                   />
                 </View>
 
@@ -768,7 +768,7 @@ export function DistribusiAslabScreen({
                     label="Bulk Insert"
                     onPress={() => setModalBulkAsprak(true)}
                     size="sm"
-                    variant="secondary"
+                    variant="primary"
                   />
                 </View>
 
@@ -907,7 +907,7 @@ export function DistribusiAslabScreen({
                   setAnggotaPindahUid('');
                 }}
                 size="sm"
-                variant={jenisPindah === 'praktikan' ? 'primary' : 'secondary'}
+                variant="primary"
               />
               <AppButton
                 accessibilityLabel="Pindahkan Asprak"
@@ -918,7 +918,7 @@ export function DistribusiAslabScreen({
                   setAnggotaPindahUid('');
                 }}
                 size="sm"
-                variant={jenisPindah === 'asprak' ? 'primary' : 'secondary'}
+                variant="primary"
               />
             </View>
 
