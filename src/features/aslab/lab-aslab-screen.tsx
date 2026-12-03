@@ -31,9 +31,9 @@ import {
 import { KerangkaTabAslab } from './kerangka-tab-aslab';
 import { PanelBulkCsv } from './panel-bulk-csv';
 import { PilihLabDropdown } from './pilih-lab-dropdown';
+import { PopupTengahAslab } from './popup-tengah-aslab';
 
 type ModeHalamanLab = 'kelas' | 'ruang';
-type ModeInputKelas = 'daftar' | 'single' | 'bulk';
 type FilterStatusLab = 'semua' | 'aktif' | 'nonaktif';
 
 const OPSI_STATUS_LAB: { nilai: FilterStatusLab; label: string }[] = [
@@ -92,7 +92,9 @@ export function LabAslabScreen({
 }: LabAslabScreenProps) {
   const tema = useTheme();
   const [tabAktif, setTabAktif] = useState<ModeHalamanLab>('kelas');
-  const [modeInput, setModeInput] = useState<ModeInputKelas>('daftar');
+  const [modalSingleTerbuka, setModalSingleTerbuka] = useState(false);
+  const [modalBulkTerbuka, setModalBulkTerbuka] = useState(false);
+  const [galatSingle, setGalatSingle] = useState<string | null>(null);
 
   const [kataKunci, setKataKunci] = useState('');
   const [filterStatus, setFilterStatus] = useState<FilterStatusLab>('semua');
@@ -147,6 +149,7 @@ export function LabAslabScreen({
     if (menyimpan) return;
     const labDipilih = daftarLab.find((item) => item.id === labIdEfektif);
 
+    setGalatSingle(null);
     setMenyimpan(true);
     const hasil = await onTambahKelasTunggal({
       namaKelas,
@@ -155,15 +158,18 @@ export function LabAslabScreen({
     });
     setMenyimpan(false);
 
-    setUmpanBalik({
-      jenis: hasil.ok ? 'sukses' : 'gagal',
-      pesan: hasil.pesan,
-    });
-
     if (hasil.ok) {
+      setUmpanBalik({
+        jenis: 'sukses',
+        pesan: hasil.pesan,
+      });
       setNamaKelas('');
-      setModeInput('daftar');
+      setGalatSingle(null);
+      setModalSingleTerbuka(false);
+      return;
     }
+
+    setGalatSingle(hasil.pesan);
   }
 
   function bukaEditKelas(kelas: KelasAslab) {
@@ -257,231 +263,153 @@ export function LabAslabScreen({
           <View className="gap-three">
             <View className="flex-row gap-two">
               <AppButton
-                accessibilityLabel="Lihat daftar kelas"
-                className="flex-1"
-                label="Daftar Kelas"
-                onPress={() => setModeInput('daftar')}
-                size="sm"
-                variant={modeInput === 'daftar' ? 'primary' : 'secondary'}
-              />
-              <AppButton
                 accessibilityLabel="Tambah satu kelas praktikum"
                 className="flex-1"
-                label="+ Single"
-                onPress={() => setModeInput('single')}
+                label="Single Insert"
+                onPress={() => {
+                  setGalatSingle(null);
+                  setModalSingleTerbuka(true);
+                }}
                 size="sm"
-                variant={modeInput === 'single' ? 'primary' : 'secondary'}
+                variant="primary"
               />
               <AppButton
                 accessibilityLabel="Tambah banyak kelas lewat CSV"
                 className="flex-1"
-                label="Bulk CSV"
-                onPress={() => setModeInput('bulk')}
+                label="Bulk Insert"
+                onPress={() => setModalBulkTerbuka(true)}
                 size="sm"
-                variant={modeInput === 'bulk' ? 'primary' : 'secondary'}
+                variant="secondary"
               />
             </View>
 
-            {modeInput === 'single' ? (
-              <Card tone="muted" className="gap-three">
-                <Text className="text-subtitle font-semibold text-text">
-                  Tambah Kelas Praktikum
-                </Text>
-
-                <View className="gap-one">
-                  <Text className="text-caption text-textSecondary">
-                    Mata Kuliah Tanggung Jawab
-                  </Text>
-                  <View className="min-h-touch justify-center rounded-md border border-border bg-backgroundElement px-three py-two">
-                    <Text className="text-body font-semibold text-text">
-                      {mataKuliah
-                        ? mataKuliah.kode
-                          ? `${mataKuliah.kode} · ${mataKuliah.nama}`
-                          : mataKuliah.nama
-                        : 'Memuat mata kuliah...'}
-                    </Text>
-                  </View>
-                </View>
-
-                <TextField
-                  helper="Cukup tulis A / B / Kelas C, sistem membentuk nama gabungan otomatis"
-                  label="Nama Lab Kelas"
-                  onChangeText={setNamaKelas}
-                  placeholder="Contoh: A atau Kelas C"
-                  value={namaKelas}
-                />
-
-                {pratinjauNama ? (
-                  <View className="rounded-md border border-border bg-backgroundElement p-two">
-                    <Text className="text-caption text-textSecondary">
-                      Pratinjau nama kelas:
-                    </Text>
-                    <Text className="text-small font-semibold text-text">
-                      {pratinjauNama}
-                    </Text>
-                  </View>
-                ) : null}
-
-                <View className="gap-one">
-                  <Text className="text-caption text-textSecondary">
-                    Lab Fisik Utama
-                  </Text>
-                  <PilihLabDropdown
-                    accessibilityLabel="Pilih lab fisik utama kelas baru"
-                    daftarLab={daftarLab}
-                    nilai={labIdEfektif}
-                    onPilih={setLabIdPilihan}
-                  />
-                  {daftarLab.length === 0 ? (
-                    <Text className="text-caption text-danger">
-                      Belum ada ruang lab fisik yang terhubung dengan mata
-                      kuliah ini.
-                    </Text>
-                  ) : null}
-                </View>
-
-                <AppButton
-                  accessibilityLabel="Simpan kelas praktikum baru"
-                  disabled={menyimpan || !mataKuliah || daftarLab.length === 0}
-                  fullWidth
-                  label={menyimpan ? 'Menyimpan...' : 'Simpan Kelas'}
-                  onPress={simpanSingleKelas}
-                />
-              </Card>
-            ) : null}
-
-            {modeInput === 'bulk' ? (
-              <PanelBulkCsv
-                jenis="kelas"
-                kelasList={daftarKelas}
-                matkulList={mataKuliah ? [mataKuliah] : []}
-                onSelesaiSimpan={(pesan) => {
-                  setUmpanBalik({ jenis: 'sukses', pesan });
-                  setModeInput('daftar');
-                }}
-                onSimpanKelas={onSimpanBulkKelas}
-                ruangLabList={daftarLab}
+            <View className="gap-twoHalf">
+              <SearchBar
+                accessibilityLabel="Cari kelas praktikum"
+                nilai={cariKelas}
+                onUbah={setCariKelas}
+                placeholder="Cari nama kelas atau ruang lab"
               />
-            ) : null}
 
-            {modeInput === 'daftar' ? (
-              <View className="gap-twoHalf">
-                <SearchBar
-                  accessibilityLabel="Cari kelas praktikum"
-                  nilai={cariKelas}
-                  onUbah={setCariKelas}
-                  placeholder="Cari nama kelas atau ruang lab"
-                />
-
-                {statusKelas === 'memuat' ? (
-                  <View className="gap-twoHalf">
-                    <Card>
-                      <Skeleton
-                        accessibilityLabel="Memuat daftar kelas"
-                        baris={3}
+              {statusKelas === 'memuat' ? (
+                <View className="gap-twoHalf">
+                  <Card>
+                    <Skeleton
+                      accessibilityLabel="Memuat daftar kelas"
+                      baris={3}
+                    />
+                  </Card>
+                  <Card>
+                    <Skeleton baris={3} />
+                  </Card>
+                </View>
+              ) : statusKelas === 'gagal' ? (
+                <Card tone="muted">
+                  <EmptyState
+                    aksi={{ label: 'Coba lagi', onPress: onCobaLagiKelas }}
+                    deskripsi={
+                      pesanGalatKelas ??
+                      'Gagal mengambil daftar kelas dari Firestore.'
+                    }
+                    judul="Gagal memuat kelas"
+                    tone="gagal"
+                  />
+                </Card>
+              ) : daftarKelas.length === 0 ? (
+                <Card tone="muted">
+                  <EmptyState
+                    aksi={{
+                      label: 'Single Insert',
+                      onPress: () => {
+                        setGalatSingle(null);
+                        setModalSingleTerbuka(true);
+                      },
+                    }}
+                    deskripsi="Belum ada kelas praktikum untuk mata kuliah ini. Gunakan Single Insert atau Bulk Insert."
+                    judul="Belum ada kelas"
+                    ikon={
+                      <SymbolView
+                        name={{
+                          ios: 'books.vertical',
+                          android: 'menu_book',
+                          web: 'menu_book',
+                        }}
+                        size={32}
+                        tintColor={tema.primary}
                       />
-                    </Card>
-                    <Card>
-                      <Skeleton baris={3} />
-                    </Card>
-                  </View>
-                ) : statusKelas === 'gagal' ? (
-                  <Card tone="muted">
-                    <EmptyState
-                      aksi={{ label: 'Coba lagi', onPress: onCobaLagiKelas }}
-                      deskripsi={
-                        pesanGalatKelas ??
-                        'Gagal mengambil daftar kelas dari Firestore.'
-                      }
-                      judul="Gagal memuat kelas"
-                      tone="gagal"
-                    />
-                  </Card>
-                ) : daftarKelas.length === 0 ? (
-                  <Card tone="muted">
-                    <EmptyState
-                      aksi={{
-                        label: 'Tambah Kelas',
-                        onPress: () => setModeInput('single'),
-                      }}
-                      deskripsi="Belum ada kelas praktikum untuk mata kuliah ini."
-                      judul="Belum ada kelas"
-                      ikon={
-                        <SymbolView
-                          name={{
-                            ios: 'books.vertical',
-                            android: 'menu_book',
-                            web: 'menu_book',
-                          }}
-                          size={32}
-                          tintColor={tema.primary}
+                    }
+                  />
+                </Card>
+              ) : kelasTerfilter.length === 0 ? (
+                <Card tone="muted">
+                  <EmptyState
+                    aksi={{
+                      label: 'Reset',
+                      onPress: () => setCariKelas(''),
+                    }}
+                    deskripsi="Ubah kata kunci pencarian kelas."
+                    judul="Kelas tidak ditemukan"
+                  />
+                </Card>
+              ) : (
+                <View className="gap-twoHalf">
+                  {kelasTerfilter.map((kelas) => (
+                    <Card key={kelas.id} tone="default" className="gap-twoHalf">
+                      <View className="flex-row items-start justify-between gap-two">
+                        <View className="flex-1">
+                          <Text className="text-subtitle font-semibold text-text">
+                            {kelas.nama}
+                          </Text>
+                          <Text className="mt-one text-small text-textSecondary">
+                            Lab: {kelas.lab}
+                          </Text>
+                        </View>
+
+                        <StatusBadge
+                          label={`${kelas.pesertaIds.length} peserta`}
+                          tone="neutral"
                         />
-                      }
-                    />
-                  </Card>
-                ) : kelasTerfilter.length === 0 ? (
-                  <Card tone="muted">
-                    <EmptyState
-                      aksi={{
-                        label: 'Reset',
-                        onPress: () => setCariKelas(''),
-                      }}
-                      deskripsi="Ubah kata kunci pencarian kelas."
-                      judul="Kelas tidak ditemukan"
-                    />
-                  </Card>
-                ) : (
-                  <View className="gap-twoHalf">
-                    {kelasTerfilter.map((kelas) => (
-                      <Card key={kelas.id} tone="muted">
-                        <Text className="text-subtitle font-semibold text-text">
-                          {kelas.nama}
-                        </Text>
+                      </View>
 
-                        <Text className="mt-one text-small text-textSecondary">
-                          {kelas.lab} · {kelas.pesertaIds.length} peserta
-                        </Text>
+                      <View className="flex-row gap-two pt-one">
+                        <AppButton
+                          accessibilityLabel={`Kelola sesi ${kelas.nama}`}
+                          className="flex-1"
+                          label="Kelola Sesi"
+                          onPress={() => onKelolaSesi(kelas.id)}
+                          size="sm"
+                          variant="secondary"
+                        />
+                      </View>
 
-                        <View className="mt-three flex-row gap-two">
-                          <AppButton
-                            accessibilityLabel={`Kelola sesi ${kelas.nama}`}
-                            className="flex-1"
-                            label="Kelola Sesi"
-                            onPress={() => onKelolaSesi(kelas.id)}
-                            size="sm"
-                            variant="secondary"
-                          />
-                        </View>
+                      <View className="flex-row items-center justify-between border-t border-border pt-one">
+                        <Pressable
+                          accessibilityLabel={`Edit kelas ${kelas.nama}`}
+                          accessibilityRole="button"
+                          onPress={() => bukaEditKelas(kelas)}
+                          className="min-h-touch justify-center pr-three active:opacity-60"
+                        >
+                          <Text className="text-small font-medium text-primary">
+                            Edit Kelas
+                          </Text>
+                        </Pressable>
 
-                        <View className="mt-two flex-row items-center justify-between">
-                          <Pressable
-                            accessibilityLabel={`Edit kelas ${kelas.nama}`}
-                            accessibilityRole="button"
-                            onPress={() => bukaEditKelas(kelas)}
-                            className="min-h-touch justify-center pr-three active:opacity-60"
-                          >
-                            <Text className="text-small font-medium text-primary">
-                              Edit Kelas
-                            </Text>
-                          </Pressable>
-
-                          <Pressable
-                            accessibilityLabel={`Hapus kelas ${kelas.nama}`}
-                            accessibilityRole="button"
-                            onPress={() => setKelasDihapus(kelas)}
-                            className="min-h-touch justify-center pl-three active:opacity-60"
-                          >
-                            <Text className="text-small font-semibold text-danger">
-                              Hapus Kelas
-                            </Text>
-                          </Pressable>
-                        </View>
-                      </Card>
-                    ))}
-                  </View>
-                )}
-              </View>
-            ) : null}
+                        <Pressable
+                          accessibilityLabel={`Hapus kelas ${kelas.nama}`}
+                          accessibilityRole="button"
+                          onPress={() => setKelasDihapus(kelas)}
+                          className="min-h-touch justify-center pl-three active:opacity-60"
+                        >
+                          <Text className="text-small font-semibold text-danger">
+                            Hapus Kelas
+                          </Text>
+                        </Pressable>
+                      </View>
+                    </Card>
+                  ))}
+                </View>
+              )}
+            </View>
           </View>
         ) : (
           <>
@@ -663,6 +591,7 @@ export function LabAslabScreen({
               </Text>
               <PilihLabDropdown
                 accessibilityLabel="Pilih lab fisik utama edit kelas"
+                dalamModal
                 daftarLab={daftarLab}
                 nilai={editLabId}
                 onPilih={setEditLabId}
@@ -746,6 +675,120 @@ export function LabAslabScreen({
           </View>
         </View>
       </Modal>
+
+      <PopupTengahAslab
+        judul="Tambah Kelas Praktikum"
+        nonaktifkanTutup={menyimpan}
+        onClose={() => {
+          setModalSingleTerbuka(false);
+          setGalatSingle(null);
+        }}
+        visible={modalSingleTerbuka}
+      >
+        {galatSingle ? (
+          <Banner
+            jenis="gagal"
+            onTutup={() => setGalatSingle(null)}
+            pesan={galatSingle}
+          />
+        ) : null}
+
+        <View className="gap-one">
+          <Text className="text-caption text-textSecondary">
+            Mata Kuliah Tanggung Jawab
+          </Text>
+          <View className="min-h-touch justify-center rounded-md border border-border bg-surfaceMuted px-three py-two">
+            <Text className="text-body font-semibold text-text">
+              {mataKuliah
+                ? mataKuliah.kode
+                  ? `${mataKuliah.kode} · ${mataKuliah.nama}`
+                  : mataKuliah.nama
+                : 'Memuat mata kuliah...'}
+            </Text>
+          </View>
+        </View>
+
+        <TextField
+          helper="Cukup tulis A / B / Kelas C, sistem membentuk nama gabungan otomatis"
+          label="Nama Lab Kelas"
+          onChangeText={setNamaKelas}
+          placeholder="Contoh: A atau Kelas C"
+          value={namaKelas}
+        />
+
+        {pratinjauNama ? (
+          <View className="rounded-md border border-border bg-surfaceMuted p-two">
+            <Text className="text-caption text-textSecondary">
+              Pratinjau nama kelas:
+            </Text>
+            <Text className="text-small font-semibold text-text">
+              {pratinjauNama}
+            </Text>
+          </View>
+        ) : null}
+
+        <View className="gap-one">
+          <Text className="text-caption text-textSecondary">
+            Lab Fisik Utama
+          </Text>
+          <PilihLabDropdown
+            accessibilityLabel="Pilih lab fisik utama kelas baru"
+            dalamModal
+            daftarLab={daftarLab}
+            nilai={labIdEfektif}
+            onPilih={setLabIdPilihan}
+          />
+          {daftarLab.length === 0 ? (
+            <Text className="text-caption text-danger">
+              Belum ada ruang lab fisik yang terhubung dengan mata kuliah ini.
+            </Text>
+          ) : null}
+        </View>
+
+        <View className="flex-row gap-two pt-one">
+          <AppButton
+            accessibilityLabel="Batal tambah kelas"
+            className="flex-1"
+            disabled={menyimpan}
+            label="Batal"
+            onPress={() => {
+              setModalSingleTerbuka(false);
+              setGalatSingle(null);
+            }}
+            size="sm"
+            variant="secondary"
+          />
+          <AppButton
+            accessibilityLabel="Simpan kelas praktikum baru"
+            className="flex-1"
+            disabled={menyimpan || !mataKuliah || daftarLab.length === 0}
+            label={menyimpan ? 'Menyimpan...' : 'Simpan Kelas'}
+            loading={menyimpan}
+            onPress={simpanSingleKelas}
+            size="sm"
+          />
+        </View>
+      </PopupTengahAslab>
+
+      <PopupTengahAslab
+        judul="Bulk Insert Kelas (CSV)"
+        onClose={() => setModalBulkTerbuka(false)}
+        ukuran="lg"
+        visible={modalBulkTerbuka}
+      >
+        <PanelBulkCsv
+          dalamModal
+          jenis="kelas"
+          kelasList={daftarKelas}
+          matkulList={mataKuliah ? [mataKuliah] : []}
+          onSelesaiSimpan={(pesan) => {
+            setUmpanBalik({ jenis: 'sukses', pesan });
+            setModalBulkTerbuka(false);
+          }}
+          onSimpanKelas={onSimpanBulkKelas}
+          ruangLabList={daftarLab}
+        />
+      </PopupTengahAslab>
     </KerangkaTabAslab>
   );
 }

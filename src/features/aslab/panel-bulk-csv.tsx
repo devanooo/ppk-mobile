@@ -56,6 +56,7 @@ type PanelBulkCsvProps = {
     baris: BarisReviewBulk<PayloadBulkAsprak>[],
   ) => Promise<HasilAksi>;
   onSelesaiSimpan?: (pesan: string) => void;
+  dalamModal?: boolean;
 };
 
 type BarisUmum = BarisReviewBulk<Record<string, string>>;
@@ -85,6 +86,7 @@ export function PanelBulkCsv({
   onSimpanPraktikan,
   onSimpanAsprak,
   onSelesaiSimpan,
+  dalamModal = false,
 }: PanelBulkCsvProps) {
   const skema = useColorScheme();
   const palet = skema === 'dark' ? Colors.dark : Colors.light;
@@ -303,6 +305,196 @@ export function PanelBulkCsv({
     setPesanGalatModal(hasil.pesan);
   }
 
+  if (dalamModal && modalKodeLab) {
+    return (
+      <View className="gap-three">
+        <View className="flex-row items-center justify-between gap-two">
+          <Text className="text-subtitle font-semibold text-text">
+            Kode Lab Tersedia
+          </Text>
+          <AppButton
+            accessibilityLabel="Kembali ke input CSV"
+            label="Kembali"
+            onPress={() => {
+              setModalKodeLab(false);
+              setCariKodeLab('');
+            }}
+            size="sm"
+            variant="secondary"
+          />
+        </View>
+
+        <SearchBar
+          accessibilityLabel="Cari kode atau nama lab"
+          nilai={cariKodeLab}
+          onUbah={setCariKodeLab}
+          placeholder="Cari kode atau nama lab"
+        />
+
+        <ScrollView
+          className="max-h-64"
+          keyboardShouldPersistTaps="handled"
+          nestedScrollEnabled
+        >
+          {labKodeTerfilter.length === 0 ? (
+            <View className="items-center py-four">
+              <Text className="text-small text-textSecondary">
+                Tidak ada kode lab yang cocok.
+              </Text>
+            </View>
+          ) : (
+            <View className="gap-two">
+              {labKodeTerfilter.map((lab) => (
+                <View
+                  key={lab.id}
+                  className="rounded-md border border-border bg-surfaceMuted px-three py-two"
+                >
+                  <Text className="text-body font-semibold text-text">
+                    {lab.code}
+                  </Text>
+                  <Text className="text-caption text-textSecondary">
+                    {lab.name}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          )}
+        </ScrollView>
+      </View>
+    );
+  }
+
+  if (dalamModal && pesanGalatModal !== null) {
+    return (
+      <View className="gap-three">
+        <Text className="text-subtitle font-semibold text-danger">
+          Gagal Menyimpan Bulk Insert
+        </Text>
+        <Text className="text-small text-text">{pesanGalatModal}</Text>
+        <Text className="text-caption text-textSecondary">
+          Perbaiki atau tolak baris bermasalah di layar review sebelum menyimpan ulang.
+        </Text>
+        <AppButton
+          accessibilityLabel="Tutup pesan gagal bulk insert"
+          fullWidth
+          label="Tutup & Perbaiki"
+          onPress={() => setPesanGalatModal(null)}
+          variant="primary"
+        />
+      </View>
+    );
+  }
+
+  if (dalamModal && konfirmasiSimpan) {
+    return (
+      <View className="gap-three">
+        <Text className="text-subtitle font-semibold text-text">
+          Simpan Hasil Bulk Insert?
+        </Text>
+        <Text className="text-small text-textSecondary">
+          Sebanyak {jumlahDiterima} baris berstatus Diterima akan disimpan ke
+          Firestore. {jumlahDitolak} baris Ditolak tidak akan dimasukkan.
+        </Text>
+
+        <View className="flex-row gap-two pt-one">
+          <AppButton
+            accessibilityLabel="Batal simpan bulk"
+            className="flex-1"
+            disabled={menyimpan}
+            label="Batal"
+            onPress={() => setKonfirmasiSimpan(false)}
+            variant="secondary"
+          />
+          <AppButton
+            accessibilityLabel="Konfirmasi simpan bulk"
+            className="flex-1"
+            disabled={menyimpan}
+            label={menyimpan ? 'Menyimpan...' : 'Simpan'}
+            loading={menyimpan}
+            onPress={() => void konfirmasiSimpanBulk()}
+          />
+        </View>
+      </View>
+    );
+  }
+
+  const isiInputCsv = (
+    <View className="gap-three">
+      {!dalamModal ? (
+        <Text className="text-subtitle font-semibold text-text">
+          {infoTemplate.judul}
+        </Text>
+      ) : null}
+      <Text className="text-small text-textSecondary">
+        Unduh atau bagikan file template `.csv`, isi daftar baris, lalu pilih
+        file `.csv` atau tempel isinya untuk ditinjau sebelum disimpan ke
+        database.
+      </Text>
+
+      <View className="flex-row flex-wrap gap-two">
+        <AppButton
+          accessibilityLabel={`Unduh atau bagikan ${infoTemplate.namaFile}`}
+          label="Unduh Template (.csv)"
+          onPress={() => void aksiUnduhTemplate()}
+          size="sm"
+          variant="secondary"
+        />
+
+        <AppButton
+          accessibilityLabel="Pilih file CSV dari perangkat"
+          label="Pilih File (.csv)"
+          onPress={() => void aksiPilihFile()}
+          size="sm"
+          variant="secondary"
+        />
+
+        {jenis === 'kelas' ? (
+          <AppButton
+            accessibilityLabel="Lihat daftar kode lab yang tersedia"
+            label="Kode Lab Tersedia"
+            onPress={() => setModalKodeLab(true)}
+            size="sm"
+            variant="secondary"
+          />
+        ) : null}
+
+        <AppButton
+          accessibilityLabel="Muat contoh format CSV sesuai panduan"
+          label="Muat Contoh CSV"
+          onPress={() => setTeksCsv(isiTemplateKontekstual)}
+          size="sm"
+          variant="ghost"
+        />
+      </View>
+
+      <View className="gap-one">
+        <Text className="text-caption font-medium text-textSecondary">
+          Isi CSV (atau tempel langsung)
+        </Text>
+        <TextInput
+          accessibilityLabel="Input teks CSV"
+          multiline
+          numberOfLines={5}
+          onChangeText={setTeksCsv}
+          onFocus={dalamModal ? undefined : gulirKeBawah}
+          placeholder={isiTemplateKontekstual}
+          placeholderTextColor={palet.textSecondary}
+          textAlignVertical="top"
+          value={teksCsv}
+          className="min-h-28 rounded-md border border-border bg-surfaceMuted p-twoHalf text-small text-text"
+        />
+      </View>
+
+      <AppButton
+        accessibilityLabel="Proses CSV ke layar review"
+        disabled={!teksCsv.trim()}
+        fullWidth
+        label="Lanjut ke Review"
+        onPress={() => prosesCsvKeReview(teksCsv)}
+      />
+    </View>
+  );
+
   return (
     <View className="gap-three">
       {umpanBalik ? (
@@ -314,78 +506,11 @@ export function PanelBulkCsv({
       ) : null}
 
       {!tahapReview ? (
-        <Card tone="muted" className="gap-three">
-          <Text className="text-subtitle font-semibold text-text">
-            {infoTemplate.judul}
-          </Text>
-          <Text className="text-small text-textSecondary">
-            Unduh atau bagikan file template `.csv`, isi daftar baris, lalu pilih
-            file `.csv` atau tempel isinya untuk ditinjau sebelum disimpan ke
-            database.
-          </Text>
-
-          <View className="flex-row flex-wrap gap-two">
-            <AppButton
-              accessibilityLabel={`Unduh atau bagikan ${infoTemplate.namaFile}`}
-              label="Unduh Template (.csv)"
-              onPress={() => void aksiUnduhTemplate()}
-              size="sm"
-              variant="secondary"
-            />
-
-            <AppButton
-              accessibilityLabel="Pilih file CSV dari perangkat"
-              label="Pilih File (.csv)"
-              onPress={() => void aksiPilihFile()}
-              size="sm"
-              variant="secondary"
-            />
-
-            {jenis === 'kelas' ? (
-              <AppButton
-                accessibilityLabel="Lihat daftar kode lab yang tersedia"
-                label="Kode Lab Tersedia"
-                onPress={() => setModalKodeLab(true)}
-                size="sm"
-                variant="secondary"
-              />
-            ) : null}
-
-            <AppButton
-              accessibilityLabel="Muat contoh format CSV sesuai panduan"
-              label="Muat Contoh CSV"
-              onPress={() => setTeksCsv(isiTemplateKontekstual)}
-              size="sm"
-              variant="ghost"
-            />
-          </View>
-
-          <View className="gap-one">
-            <Text className="text-caption font-medium text-textSecondary">
-              Isi CSV (atau tempel langsung)
-            </Text>
-            <TextInput
-              accessibilityLabel="Input teks CSV"
-              multiline
-              numberOfLines={5}
-              onChangeText={setTeksCsv}
-              onFocus={gulirKeBawah}
-              placeholder={isiTemplateKontekstual}
-              placeholderTextColor={palet.textSecondary}
-              textAlignVertical="top"
-              value={teksCsv}
-              className="min-h-28 rounded-md border border-border bg-surface p-twoHalf text-small text-text"
-            />
-          </View>
-
-          <AppButton
-            accessibilityLabel="Proses CSV ke layar review"
-            disabled={!teksCsv.trim()}
-            fullWidth
-            label="Lanjut ke Review"
-            onPress={() => prosesCsvKeReview(teksCsv)}
-          />
-        </Card>
+        dalamModal ? (
+          isiInputCsv
+        ) : (
+          <Card tone="muted">{isiInputCsv}</Card>
+        )
       ) : (
         <View className="gap-three">
           <Card tone="muted" className="gap-two">
@@ -499,15 +624,17 @@ export function PanelBulkCsv({
         </View>
       )}
 
-      <Modal
-        animationType="fade"
-        onRequestClose={() => {
-          if (!menyimpan) setKonfirmasiSimpan(false);
-        }}
-        statusBarTranslucent
-        transparent
-        visible={konfirmasiSimpan}
-      >
+      {!dalamModal ? (
+        <>
+          <Modal
+            animationType="fade"
+            onRequestClose={() => {
+              if (!menyimpan) setKonfirmasiSimpan(false);
+            }}
+            statusBarTranslucent
+            transparent
+            visible={konfirmasiSimpan}
+          >
         <View className="flex-1 items-center justify-center bg-overlay/50 px-four">
           <Pressable
             accessibilityLabel="Tutup konfirmasi simpan bulk"
@@ -679,6 +806,8 @@ export function PanelBulkCsv({
           </View>
         </View>
       </Modal>
+        </>
+      ) : null}
     </View>
   );
 }

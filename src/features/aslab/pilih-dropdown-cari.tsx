@@ -20,6 +20,7 @@ type PilihDropdownCariProps = {
   placeholderCari?: string;
   pesanKosong?: string;
   disabled?: boolean;
+  dalamModal?: boolean;
 };
 
 /**
@@ -34,6 +35,7 @@ export function PilihDropdownCari({
   placeholderCari = 'Cari...',
   pesanKosong = 'Tidak ada pilihan yang cocok.',
   disabled = false,
+  dalamModal = false,
 }: PilihDropdownCariProps) {
   const tema = useTheme();
   const [terbuka, setTerbuka] = useState(false);
@@ -61,8 +63,86 @@ export function PilihDropdownCari({
     onPilih(nilaiBaru);
   }
 
-  return (
+  const daftarIsi = (
     <>
+      <SearchBar
+        accessibilityLabel={`Cari ${label}`}
+        nilai={kueri}
+        onUbah={setKueri}
+        placeholder={placeholderCari}
+      />
+
+      <ScrollView
+        className={dalamModal ? 'max-h-48' : 'max-h-80'}
+        keyboardShouldPersistTaps="handled"
+        nestedScrollEnabled
+      >
+        {opsiTersaring.length === 0 ? (
+          <View className="py-four">
+            <Text className="text-center text-small text-textSecondary">
+              {pesanKosong}
+            </Text>
+          </View>
+        ) : (
+          <View className="gap-one">
+            {opsiTersaring.map((item) => {
+              const aktif = item.nilai === nilai;
+              return (
+                <Pressable
+                  key={item.nilai}
+                  accessibilityLabel={
+                    item.sublabel
+                      ? `${item.label}, ${item.sublabel}`
+                      : item.label
+                  }
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: aktif }}
+                  onPress={() => pilihOpsi(item.nilai)}
+                  className={`min-h-touch flex-row items-center justify-between gap-two rounded-md px-three py-two ${
+                    aktif
+                      ? 'bg-backgroundSelected'
+                      : 'active:bg-backgroundSelected'
+                  }`}
+                >
+                  <View className="flex-1">
+                    <Text
+                      className={`text-body ${
+                        aktif
+                          ? 'font-semibold text-primary'
+                          : 'text-text'
+                      }`}
+                    >
+                      {item.label}
+                    </Text>
+                    {item.sublabel ? (
+                      <Text className="text-caption text-textSecondary">
+                        {item.sublabel}
+                      </Text>
+                    ) : null}
+                  </View>
+
+                  {aktif ? (
+                    <SymbolView
+                      name={{
+                        ios: 'checkmark',
+                        android: 'check',
+                        web: 'check',
+                      }}
+                      size={18}
+                      tintColor={tema.primary}
+                    />
+                  ) : null}
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+      </ScrollView>
+    </>
+  );
+
+  return (
+    <View className="gap-two">
       <Pressable
         accessibilityLabel={`${label}. ${terpilih ? `Terpilih ${terpilih.label}` : placeholder}`}
         accessibilityRole="button"
@@ -70,7 +150,11 @@ export function PilihDropdownCari({
         disabled={disabled}
         onPress={() => {
           setKueri('');
-          setTerbuka(true);
+          if (dalamModal) {
+            setTerbuka((sebelum) => !sebelum);
+          } else {
+            setTerbuka(true);
+          }
         }}
         className={`min-h-touch flex-row items-center justify-between gap-two rounded-md border border-border bg-backgroundElement px-three py-two ${
           disabled ? 'opacity-50' : 'active:bg-backgroundSelected'
@@ -94,128 +178,68 @@ export function PilihDropdownCari({
 
         <SymbolView
           name={{
-            ios: 'chevron.down',
-            android: 'expand_more',
-            web: 'expand_more',
+            ios: terbuka && dalamModal ? 'chevron.up' : 'chevron.down',
+            android: terbuka && dalamModal ? 'expand_less' : 'expand_more',
+            web: terbuka && dalamModal ? 'expand_less' : 'expand_more',
           }}
           size={18}
           tintColor={tema.textSecondary}
         />
       </Pressable>
 
-      <Modal
-        animationType="fade"
-        onRequestClose={tutupModal}
-        statusBarTranslucent
-        transparent
-        visible={terbuka}
-      >
-        <View className="flex-1 justify-center bg-overlay/50 px-four">
-          <Pressable
-            accessibilityLabel={`Tutup pilihan ${label}`}
-            accessibilityRole="button"
-            className="absolute inset-0"
-            onPress={tutupModal}
-          />
+      {dalamModal && terbuka ? (
+        <View className="gap-two rounded-lg border border-border bg-surfaceMuted p-two">
+          {daftarIsi}
+        </View>
+      ) : null}
 
-          <View
-            accessibilityViewIsModal
-            className="gap-three rounded-lg border border-border bg-backgroundElement p-four"
-          >
-            <View className="flex-row items-center justify-between gap-two">
-              <Text className="flex-1 text-subtitle font-semibold text-text">
-                {label}
-              </Text>
-              <Pressable
-                accessibilityLabel={`Tutup ${label}`}
-                accessibilityRole="button"
-                onPress={tutupModal}
-                className="h-touch w-touch items-center justify-center rounded-full active:bg-backgroundSelected"
-              >
-                <SymbolView
-                  name={{
-                    ios: 'xmark',
-                    android: 'close',
-                    web: 'close',
-                  }}
-                  size={18}
-                  tintColor={tema.textSecondary}
-                />
-              </Pressable>
-            </View>
-
-            <SearchBar
-              accessibilityLabel={`Cari ${label}`}
-              nilai={kueri}
-              onUbah={setKueri}
-              placeholder={placeholderCari}
+      {!dalamModal ? (
+        <Modal
+          animationType="fade"
+          onRequestClose={tutupModal}
+          statusBarTranslucent
+          transparent
+          visible={terbuka}
+        >
+          <View className="flex-1 justify-center bg-overlay/50 px-four">
+            <Pressable
+              accessibilityLabel={`Tutup pilihan ${label}`}
+              accessibilityRole="button"
+              className="absolute inset-0"
+              onPress={tutupModal}
             />
 
-            <ScrollView className="max-h-80" keyboardShouldPersistTaps="handled">
-              {opsiTersaring.length === 0 ? (
-                <View className="py-four">
-                  <Text className="text-center text-small text-textSecondary">
-                    {pesanKosong}
-                  </Text>
-                </View>
-              ) : (
-                <View className="gap-one">
-                  {opsiTersaring.map((item) => {
-                    const aktif = item.nilai === nilai;
-                    return (
-                      <Pressable
-                        key={item.nilai}
-                        accessibilityLabel={
-                          item.sublabel
-                            ? `${item.label}, ${item.sublabel}`
-                            : item.label
-                        }
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: aktif }}
-                        onPress={() => pilihOpsi(item.nilai)}
-                        className={`min-h-touch flex-row items-center justify-between gap-two rounded-md px-three py-two ${
-                          aktif
-                            ? 'bg-backgroundSelected'
-                            : 'active:bg-backgroundSelected'
-                        }`}
-                      >
-                        <View className="flex-1">
-                          <Text
-                            className={`text-body ${
-                              aktif
-                                ? 'font-semibold text-primary'
-                                : 'text-text'
-                            }`}
-                          >
-                            {item.label}
-                          </Text>
-                          {item.sublabel ? (
-                            <Text className="text-caption text-textSecondary">
-                              {item.sublabel}
-                            </Text>
-                          ) : null}
-                        </View>
+            <View
+              accessibilityViewIsModal
+              className="gap-three rounded-lg border border-border bg-backgroundElement p-four"
+            >
+              <View className="flex-row items-center justify-between gap-two">
+                <Text className="flex-1 text-subtitle font-semibold text-text">
+                  {label}
+                </Text>
+                <Pressable
+                  accessibilityLabel={`Tutup ${label}`}
+                  accessibilityRole="button"
+                  onPress={tutupModal}
+                  className="h-touch w-touch items-center justify-center rounded-full active:bg-backgroundSelected"
+                >
+                  <SymbolView
+                    name={{
+                      ios: 'xmark',
+                      android: 'close',
+                      web: 'close',
+                    }}
+                    size={18}
+                    tintColor={tema.textSecondary}
+                  />
+                </Pressable>
+              </View>
 
-                        {aktif ? (
-                          <SymbolView
-                            name={{
-                              ios: 'checkmark',
-                              android: 'check',
-                              web: 'check',
-                            }}
-                            size={18}
-                            tintColor={tema.primary}
-                          />
-                        ) : null}
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              )}
-            </ScrollView>
+              {daftarIsi}
+            </View>
           </View>
-        </View>
-      </Modal>
-    </>
+        </Modal>
+      ) : null}
+    </View>
   );
 }

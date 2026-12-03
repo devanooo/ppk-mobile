@@ -1,23 +1,18 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { SymbolView } from 'expo-symbols';
-import { useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useMemo, useState } from 'react';
 import {
-  Animated,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
   Text,
   TextInput,
   View,
-  useWindowDimensions,
 } from 'react-native';
 
 import { AppButton, Banner, Card } from '@/components/ui';
-import { useAnimasiMuncul } from '@/components/ui/motion';
-import { gayaBayangan } from '@/components/ui/shadow-style';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth } from '@/constants/theme';
 import {
   dariInputTanggal,
   dariTanggalJam,
@@ -45,6 +40,8 @@ import {
   type SesiFirestore,
 } from '@/lib/sesi';
 import { konversiMenitJam } from '@/lib/validasi';
+
+import { PilihLabDropdown } from './pilih-lab-dropdown';
 
 export type DataSesiFormAslab = {
   hari: string;
@@ -84,7 +81,6 @@ export function FormSesiAslab({
 }: FormSesiAslabProps) {
   const tema = useTheme();
   const modeEdit = Boolean(sesi);
-  const { width: lebarLayar, height: tinggiLayar } = useWindowDimensions();
 
   const [tanggal, setTanggal] = useState(sesi?.tanggal ?? '');
   const [jamMulai, setJamMulai] = useState(sesi?.jamMulai ?? '');
@@ -93,14 +89,6 @@ export function FormSesiAslab({
   const [labTerpilih, setLabTerpilih] = useState<LabTerpilih | null>(() =>
     labDariSesi(sesi),
   );
-  const [dropdownTerbuka, setDropdownTerbuka] = useState(false);
-  const [posisiMenu, setPosisiMenu] = useState({
-    atas: 0,
-    kiri: 0,
-    lebar: 260,
-  });
-  const pemicuLab = useRef<ComponentRef<typeof Pressable>>(null);
-  const progresMenu = useAnimasiMuncul(dropdownTerbuka, 150);
 
   const [galat, setGalat] = useState<GalatField>({});
   const [pesanGalat, setPesanGalat] = useState('');
@@ -115,29 +103,11 @@ export function FormSesiAslab({
       ),
     [daftarLab, labTampil?.id],
   );
-  const skalaMenu = progresMenu.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.97, 1],
-  });
 
-  function bukaDropdownLab() {
-    if (menyimpan || opsiLab.length === 0) return;
+  function pilihLab(labId: string) {
+    const labDipilih = opsiLab.find((item) => item.id === labId);
+    if (!labDipilih) return;
 
-    pemicuLab.current?.measureInWindow((x, y, lebar, tinggi) => {
-      const lebarMenu = Math.max(lebar, 220);
-      const kiri = Math.min(
-        x,
-        Math.max(Spacing.three, lebarLayar - lebarMenu - Spacing.three),
-      );
-      const batasBawah = Math.max(Spacing.three, tinggiLayar - 280);
-      const atas = Math.min(y + tinggi + Spacing.one, batasBawah);
-
-      setPosisiMenu({ atas, kiri, lebar: lebarMenu });
-      setDropdownTerbuka(true);
-    });
-  }
-
-  function pilihLab(labDipilih: Laboratorium) {
     setLabTerpilih({
       id: labDipilih.id,
       nama: labDipilih.name,
@@ -145,7 +115,6 @@ export function FormSesiAslab({
       longitude: labDipilih.longitude,
       radiusMeters: labDipilih.radiusMeters,
     });
-    setDropdownTerbuka(false);
   }
 
   function bukaPicker(jenis: Exclude<PickerAktif, null>) {
@@ -321,127 +290,27 @@ export function FormSesiAslab({
               Laboratorium
             </Text>
 
-            <Card tone="muted">
-              <Pressable
-                ref={pemicuLab}
-                accessibilityLabel={`Pilih laboratorium. Terpilih ${labTampil?.nama ?? lab}`}
-                accessibilityRole="button"
-                accessibilityState={{
-                  disabled: menyimpan || opsiLab.length === 0,
-                  expanded: dropdownTerbuka,
-                }}
-                disabled={menyimpan || opsiLab.length === 0}
-                onPress={bukaDropdownLab}
-                className={`min-h-field flex-row items-center justify-between gap-two rounded-md border border-border bg-surface px-twoHalf ${
-                  menyimpan || opsiLab.length === 0
-                    ? 'opacity-40'
-                    : 'active:opacity-70'
-                }`}
-              >
-                <Text
-                  numberOfLines={1}
-                  className="flex-1 text-body font-medium text-text"
-                >
-                  {labTampil?.nama ?? lab}
-                </Text>
-
-                <SymbolView
-                  name={{
-                    ios: 'chevron.down',
-                    android: 'keyboard_arrow_down',
-                    web: 'keyboard_arrow_down',
-                  }}
-                  size={20}
-                  tintColor={tema.textSecondary}
-                />
-              </Pressable>
-
-              <Text className="mt-two text-small text-textSecondary">
-                {opsiLab.length === 0
-                  ? 'Belum ada laboratorium aktif yang tersedia.'
-                  : labTerpilih && (!labAwal || labTerpilih.id !== labAwal.id)
-                    ? 'Laboratorium dipilih dari daftar dan dipakai untuk sesi ini.'
-                    : 'Laboratorium mengikuti data kelas. Pilih dari daftar untuk menggantinya.'}
-              </Text>
-
-              <Text className="mt-one text-caption text-textSecondary">
-                {labTampil
-                  ? `Radius laboratorium: ${labTampil.radiusMeters} meter.`
-                  : 'Radius laboratorium belum tersedia.'}
-              </Text>
-            </Card>
-
-            <Modal
-              animationType="none"
-              onRequestClose={() => setDropdownTerbuka(false)}
-              statusBarTranslucent
-              transparent
-              visible={dropdownTerbuka}
-            >
-              <Pressable
-                accessibilityLabel="Tutup pilihan laboratorium"
-                accessibilityRole="button"
-                className="absolute inset-0 bg-overlay/40"
-                onPress={() => setDropdownTerbuka(false)}
+            <Card tone="muted" className="gap-two">
+              <PilihLabDropdown
+                accessibilityLabel="Pilih laboratorium sesi"
+                daftarLab={opsiLab}
+                disabled={menyimpan}
+                nilai={labTampil?.id ?? ''}
+                onPilih={pilihLab}
               />
 
-              <Animated.View
-                accessibilityViewIsModal
-                className="absolute max-h-64 rounded-md bg-backgroundElement p-two"
-                style={[
-                  gayaBayangan,
-                  {
-                    top: posisiMenu.atas,
-                    left: posisiMenu.kiri,
-                    width: posisiMenu.lebar,
-                    opacity: progresMenu,
-                    transform: [{ scale: skalaMenu }],
-                  },
-                ]}
-              >
-                <ScrollView
-                  keyboardShouldPersistTaps="handled"
-                  showsVerticalScrollIndicator={false}
-                >
-                  {opsiLab.map((item, indeks) => {
-                    const aktif = item.id === labTampil?.id;
-
-                    return (
-                      <View key={item.id}>
-                        {indeks > 0 ? (
-                          <View className="my-one h-half bg-border" />
-                        ) : null}
-
-                        <Pressable
-                          accessibilityLabel={item.name}
-                          accessibilityRole="button"
-                          accessibilityState={{ selected: aktif }}
-                          onPress={() => pilihLab(item)}
-                          className="min-h-touch flex-row items-center justify-between gap-two rounded-sm px-two active:bg-backgroundSelected"
-                        >
-                          <Text
-                            numberOfLines={1}
-                            className={`flex-1 text-body ${
-                              aktif
-                                ? 'font-semibold text-primary'
-                                : 'text-text'
-                            }`}
-                          >
-                            {item.isActive
-                              ? item.name
-                              : `${item.name} (Nonaktif)`}
-                          </Text>
-
-                          {aktif ? (
-                            <Text className="text-body text-primary">✓</Text>
-                          ) : null}
-                        </Pressable>
-                      </View>
-                    );
-                  })}
-                </ScrollView>
-              </Animated.View>
-            </Modal>
+              {opsiLab.length === 0 ? (
+                <Text className="text-caption text-danger">
+                  Belum ada laboratorium aktif yang tersedia.
+                </Text>
+              ) : (
+                <Text className="text-caption text-textSecondary">
+                  {labTampil
+                    ? `Radius laboratorium: ${labTampil.radiusMeters} meter.`
+                    : 'Radius laboratorium belum tersedia.'}
+                </Text>
+              )}
+            </Card>
           </View>
 
           <View className="flex-row gap-two">
