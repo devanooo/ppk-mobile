@@ -39,6 +39,7 @@ type KelolaSesiAslabScreenProps = {
   onTambahSesi: () => void;
   onEditSesi: (sesiId: string) => void;
   onHapusSesi: (sesiId: string) => Promise<HasilAksi>;
+  onTutupPesanAwal?: () => void;
 };
 
 export function KelolaSesiAslabScreen({
@@ -53,16 +54,36 @@ export function KelolaSesiAslabScreen({
   onTambahSesi,
   onEditSesi,
   onHapusSesi,
+  onTutupPesanAwal,
 }: KelolaSesiAslabScreenProps) {
   const tema = useTheme();
   const [sesiDihapus, setSesiDihapus] = useState<SesiFirestore | null>(null);
   const [menghapus, setMenghapus] = useState(false);
-  const [umpanBalik, setUmpanBalik] = useState<{
+  const [umpanBalikLokal, setUmpanBalikLokal] = useState<{
     jenis: 'sukses' | 'gagal';
     pesan: string;
-  } | null>(
-    pesanAwal ? { jenis: jenisAwal, pesan: pesanAwal } : null,
-  );
+  } | null>(null);
+
+  const umpanBalik =
+    umpanBalikLokal ??
+    (pesanAwal ? { jenis: jenisAwal, pesan: pesanAwal } : null);
+
+  function tutupUmpanBalik() {
+    setUmpanBalikLokal(null);
+    if (pesanAwal) {
+      onTutupPesanAwal?.();
+    }
+  }
+
+  function bukaTambahSesi() {
+    tutupUmpanBalik();
+    onTambahSesi();
+  }
+
+  function bukaEditSesi(sesiId: string) {
+    tutupUmpanBalik();
+    onEditSesi(sesiId);
+  }
 
   async function konfirmasiHapus() {
     if (!sesiDihapus || menghapus) return;
@@ -71,7 +92,10 @@ export function KelolaSesiAslabScreen({
     const hasil = await onHapusSesi(sesiDihapus.id);
     setMenghapus(false);
 
-    setUmpanBalik({
+    if (pesanAwal) {
+      onTutupPesanAwal?.();
+    }
+    setUmpanBalikLokal({
       jenis: hasil.ok ? 'sukses' : 'gagal',
       pesan: hasil.pesan,
     });
@@ -126,7 +150,7 @@ export function KelolaSesiAslabScreen({
             <Banner
               jenis={umpanBalik.jenis}
               pesan={umpanBalik.pesan}
-              onTutup={() => setUmpanBalik(null)}
+              onTutup={tutupUmpanBalik}
             />
           ) : null}
 
@@ -135,7 +159,7 @@ export function KelolaSesiAslabScreen({
             disabled={!kelas}
             fullWidth
             label="Tambah Sesi"
-            onPress={onTambahSesi}
+            onPress={bukaTambahSesi}
           />
 
           {status === 'memuat' ? (
@@ -167,7 +191,6 @@ export function KelolaSesiAslabScreen({
           ) : daftarSesi.length === 0 ? (
             <Card tone="muted">
               <EmptyState
-                aksi={{ label: 'Tambah Sesi', onPress: onTambahSesi }}
                 deskripsi="Belum ada jadwal sesi untuk kelas ini."
                 judul="Belum ada sesi"
                 ikon={
@@ -211,7 +234,7 @@ export function KelolaSesiAslabScreen({
                         className="flex-1"
                         disabled={!bisaDiubah || sedangHapus}
                         label="Edit"
-                        onPress={() => onEditSesi(sesi.id)}
+                        onPress={() => bukaEditSesi(sesi.id)}
                         size="sm"
                         variant="secondary"
                       />

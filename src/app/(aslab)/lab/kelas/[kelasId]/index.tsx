@@ -55,12 +55,21 @@ export default function KelolaSesiAslabRoute() {
         } as never)
       }
       onHapusSesi={hapusSesi}
-      onKembali={() => router.replace('/(aslab)/lab' as never)}
+      onKembali={() => {
+        if (router.canGoBack()) {
+          router.back();
+        } else {
+          router.replace('/(aslab)/lab' as never);
+        }
+      }}
       onTambahSesi={() =>
         router.push({
           pathname: '/(aslab)/lab/kelas/[kelasId]/tambah',
           params: { kelasId },
         } as never)
+      }
+      onTutupPesanAwal={() =>
+        router.setParams({ pesan: undefined, jenis: undefined } as never)
       }
       pesanAwal={pesanAwal}
       pesanGalat={pesanGalat}
