@@ -15,6 +15,7 @@ import {
 import { MaxContentWidth } from '@/constants/theme';
 import { formatTanggalPanjang, rentangJamTitik } from '@/features/praktikan/format-sesi';
 import { useTheme } from '@/hooks/use-theme';
+import { PESAN_IZIN } from '@/lib/izin-aturan';
 import type { SesiPraktikan } from '@/lib/izin-sesi';
 
 import { BidangAlasan } from './bidang-alasan';
@@ -28,6 +29,7 @@ export type UmpanBalik = { jenis: 'sukses' | 'gagal'; pesan: string };
 type FormAjukanIzinProps = {
   sesi?: SesiPraktikan;
   minggu?: number;
+  sudahPresensi?: boolean;
   /** Membedakan "gagal dimuat" dari "sesi tidak ditemukan". */
   statusSesi?: StatusMuat;
   pesanGalatSesi?: string;
@@ -63,6 +65,7 @@ function BarisInfo({ label, nilai }: { label: string; nilai: string }) {
 export function FormAjukanIzin({
   sesi,
   minggu,
+  sudahPresensi = false,
   statusSesi = 'siap',
   pesanGalatSesi,
   alasan,
@@ -168,42 +171,52 @@ export function FormAjukanIzin({
                   </View>
                 </Card>
 
-                <Card className="mt-four">
-                  <PemilihKategori nilai={kategori} onPilih={onUbahKategori} />
-                </Card>
-
-                <Card className="mt-four">
-                  <BidangAlasan
-                    onChange={onUbahAlasan}
-                    tampilkanGalat={tampilkanGalatAlasan}
-                    nilai={alasan}
+                {sudahPresensi ? (
+                  <Banner
+                    className="mt-four"
+                    jenis="gagal"
+                    pesan={PESAN_IZIN.sudahPresensi}
                   />
-                </Card>
+                ) : (
+                  <>
+                    <Card className="mt-four">
+                      <PemilihKategori nilai={kategori} onPilih={onUbahKategori} />
+                    </Card>
 
-                <View className="mt-four gap-two">
-                  <AppButton
-                    disabled={sedangKirim || Boolean(alasanNonaktif)}
-                    disabledReason={alasanNonaktif}
-                    label={sedangKirim ? 'Mengirim...' : 'Tinjau pengajuan'}
-                    onPress={onTinjau}
-                  />
+                    <Card className="mt-four">
+                      <BidangAlasan
+                        onChange={onUbahAlasan}
+                        tampilkanGalat={tampilkanGalatAlasan}
+                        nilai={alasan}
+                      />
+                    </Card>
 
-                  {bolehCobaLagi && onCobaLagi ? (
-                    <AppButton
-                      disabled={sedangKirim}
-                      label="Coba klasifikasi lagi"
-                      onPress={onCobaLagi}
-                      variant="secondary"
-                    />
-                  ) : null}
-                </View>
+                    <View className="mt-four gap-two">
+                      <AppButton
+                        disabled={sedangKirim || Boolean(alasanNonaktif)}
+                        disabledReason={alasanNonaktif}
+                        label={sedangKirim ? 'Mengirim...' : 'Tinjau pengajuan'}
+                        onPress={onTinjau}
+                      />
+
+                      {bolehCobaLagi && onCobaLagi ? (
+                        <AppButton
+                          disabled={sedangKirim}
+                          label="Coba klasifikasi lagi"
+                          onPress={onCobaLagi}
+                          variant="secondary"
+                        />
+                      ) : null}
+                    </View>
+                  </>
+                )}
               </>
             )}
           </View>
         </ScrollView>
       </Screen>
 
-      {sesi ? (
+      {sesi && !sudahPresensi ? (
         <BottomSheet
           deskripsi="Pengajuan izin ini akan dikirim ke asisten untuk ditinjau. Pastikan informasi sudah sesuai."
           judul="Kirim pengajuan?"

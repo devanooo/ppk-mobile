@@ -59,12 +59,13 @@ pastikan(
   'pesan klasifikasi ulang harus spesifik',
 );
 
-// 4. Aturan pengajuan: peserta, status sesi, dan duplikat.
+// 4. Aturan pengajuan: peserta, status sesi, presensi, dan duplikat.
 const dasar = {
   statusSesi: 'dibuka',
   pesertaIds: ['mhs-1', 'mhs-2'],
   praktikanId: 'mhs-1',
   sudahAda: false,
+  sudahPresensi: false,
 };
 pastikan(bolehDiajukan(dasar).ok, 'peserta pada sesi dibuka harus boleh mengajukan');
 pastikan(
@@ -100,6 +101,20 @@ pastikan(
     bolehDiajukan({ ...dasar, praktikanId: 'mhs-9', sudahAda: true }).pesan ===
       PESAN_IZIN.bukanPeserta,
   'penolakan bukan peserta didahulukan dari penolakan duplikat',
+);
+pastikan(
+  !bolehDiajukan({ ...dasar, sudahPresensi: true }).ok,
+  'praktikan yang sudah presensi harus ditolak mengajukan izin',
+);
+pastikan(
+  bolehDiajukan({ ...dasar, sudahPresensi: true }).pesan === PESAN_IZIN.sudahPresensi,
+  'pesan sudah presensi harus spesifik',
+);
+pastikan(
+  !bolehDiajukan({ ...dasar, sudahPresensi: true, sudahAda: true }).ok &&
+    bolehDiajukan({ ...dasar, sudahPresensi: true, sudahAda: true }).pesan ===
+      PESAN_IZIN.sudahPresensi,
+  'penolakan karena presensi didahulukan dari penolakan duplikat',
 );
 
 // 5. Error Firestore dipetakan ke pesan bahasa Indonesia.

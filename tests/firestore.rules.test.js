@@ -478,6 +478,58 @@ test("Praktikan tidak dapat membuat izin tanpa kategori", async () => {
   );
 });
 
+test("Praktikan yang sudah presensi tidak dapat membuat izin", async () => {
+  await seedDasar();
+
+  await seed({
+    "sesi/s1/presensi/p1": {
+      praktikanId: "p1",
+      waktu: new Date(),
+    },
+  });
+
+  const db = testEnv.authenticatedContext("p1").firestore();
+
+  await assertFails(
+    setDoc(doc(db, "sesi/s1/izin/p1"), {
+      praktikanId: "p1",
+      alasan: "Ada keperluan keluarga",
+      kategori: "izin",
+      status: "menunggu",
+      klasifikasiStatus: "menunggu",
+      dibuatPada: serverTimestamp(),
+    })
+  );
+});
+
+test("Praktikan yang presensi di sesi lain tetap dapat membuat izin", async () => {
+  await seedDasar();
+
+  await seed({
+    "sesi/s2": {
+      ...dataSesi,
+      status: "dibuka",
+    },
+    "sesi/s2/presensi/p1": {
+      praktikanId: "p1",
+      waktu: new Date(),
+    },
+  });
+
+  const db = testEnv.authenticatedContext("p1").firestore();
+
+  await assertSucceeds(
+    setDoc(doc(db, "sesi/s1/izin/p1"), {
+      praktikanId: "p1",
+      alasan: "Ada keperluan keluarga",
+      kategori: "izin",
+      status: "menunggu",
+      klasifikasiStatus: "menunggu",
+      dibuatPada: serverTimestamp(),
+    })
+  );
+});
+
 test("Asprak dapat menyetujui izin dan membuat presensi izin", async () => {
   await seedDasar();
 

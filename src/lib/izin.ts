@@ -239,12 +239,24 @@ export async function ajukanIzin({
       praktikanId,
     );
 
-    const sudahAda = await runTransaction(
+    const rujukanPresensi = doc(
+      db,
+      'sesi',
+      sesiId,
+      'presensi',
+      praktikanId,
+    );
+
+    const hasilTransaksi = await runTransaction(
       db,
       async (transaksi) => {
-        const lama = await transaksi.get(rujukan);
+        const [presensi, lama] = await Promise.all([
+          transaksi.get(rujukanPresensi),
+          transaksi.get(rujukan),
+        ]);
 
-        if (lama.exists()) return true;
+        if (presensi.exists()) return 'presensi' as const;
+        if (lama.exists()) return 'ganda' as const;
 
         const dokumen: IzinDokumen = {
           praktikanId,
@@ -257,11 +269,18 @@ export async function ajukanIzin({
 
         transaksi.set(rujukan, dokumen);
 
-        return false;
+        return null;
       },
     );
 
-    if (sudahAda) {
+    if (hasilTransaksi === 'presensi') {
+      return {
+        ok: false,
+        pesan: PESAN_IZIN.sudahPresensi,
+      };
+    }
+
+    if (hasilTransaksi === 'ganda') {
       return {
         ok: false,
         pesan: PESAN_IZIN.pengajuanGanda,
