@@ -106,6 +106,10 @@ function keWaktu(tanggal: string, jam: string): Date | null {
   return waktu;
 }
 
+function normalisasiTeksLab(nilai: string): string {
+  return nilai.trim().toLowerCase().replace(/[\s._-]/g, '');
+}
+
 /**
  * Menentukan aktivitas yang sedang berlangsung dan berikutnya untuk satu lab.
  *
@@ -119,6 +123,7 @@ export function pilihAktivitas(
   daftarKelas: KelasAktivitas[],
   labId: string | null,
   sekarang: Date = new Date(),
+  labNama?: string,
 ): HasilAktivitas {
   if (!labId) {
     return { saatIni: null, berikutnya: null };
@@ -129,6 +134,7 @@ export function pilihAktivitas(
   );
 
   const aktivitas: AktivitasLaboratorium[] = [];
+  const labNamaNormal = labNama ? normalisasiTeksLab(labNama) : '';
 
   for (const sesi of daftarSesi) {
     const kelas = kelasById.get(sesi.kelasId);
@@ -136,7 +142,9 @@ export function pilihAktivitas(
       ? sesi.labId.trim() === labId ||
         normalisasiLaboratorium(sesi.labId) === labId
       : kelas
-        ? normalisasiLaboratorium(kelas.lab) === labId
+        ? normalisasiLaboratorium(kelas.lab) === labId ||
+          (labNamaNormal.length > 0 &&
+            normalisasiTeksLab(kelas.lab) === labNamaNormal)
         : false;
 
     if (!kelas || !cocokLab) {

@@ -14,6 +14,8 @@ export enum LaboratoryCode {
   LAB_AP = 'LAB_AP',
 }
 
+export type CakupanLokasiLab = 'radius-lab' | 'area-gedung' | 'tanpa-batas';
+
 export interface Laboratory {
   id: string;
   code: string;
@@ -22,6 +24,7 @@ export interface Laboratory {
   floor: number | null;
   location: GeoPoint;
   radiusMeters: number;
+  cakupanLokasi?: CakupanLokasiLab;
   plusCode: string;
   pointType: string;
   roomCenterVerified: boolean;

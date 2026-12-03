@@ -19,9 +19,10 @@ import type { AlasanIdentitas } from './identitas';
 import { validasiIdentitas } from './identitas';
 import type { JenisHasil } from './dialog-hasil';
 import type { StatusLokasi } from './layar-pindai';
-import { cariLaboratorium, keLabPresensi, petakanLab } from './lokasi';
+import { cariLaboratorium, keLabPresensi, type LabPresensi } from './lokasi';
 import { usePemindaiQr } from './use-pemindai-qr';
 
+import type { Laboratory } from '@/features/maps/types/laboratory';
 import type { SesiFirestore } from '@/lib/sesi';
 
 const DEPS = {
@@ -53,6 +54,40 @@ function keJenisHasil(alasan: AlasanAturan | AlasanIdentitas): JenisHasil {
   }
 }
 
+function resolusiLabSesi(
+  sesi: DetailSesi,
+  laboratories: readonly Laboratory[],
+): LabPresensi | null {
+  const labLive = sesi.labId
+    ? laboratories.find((item) => item.id === sesi.labId)
+    : undefined;
+
+  const dariSesi = labDariSesi(sesi);
+
+  if (dariSesi) {
+    return {
+      id: dariSesi.id,
+      nama: dariSesi.nama,
+      latitude: dariSesi.latitude,
+      longitude: dariSesi.longitude,
+      radiusMeter: dariSesi.radiusMeters,
+      cakupanLokasi: labLive?.cakupanLokasi ?? dariSesi.cakupanLokasi,
+    };
+  }
+
+  if (labLive) {
+    return keLabPresensi(labLive);
+  }
+
+  const dokumen = cariLaboratorium(
+    laboratories,
+    sesi.lab,
+    LABORATORY_OPTIONS,
+  );
+
+  return dokumen ? keLabPresensi(dokumen) : null;
+}
+
 export function useLayarPindai(_sesiId: string, praktikanId: string) {
   const kamera = usePemindaiQr();
   const lokasi = useLocation();
@@ -65,28 +100,7 @@ export function useLayarPindai(_sesiId: string, praktikanId: string) {
   const lab = useMemo(() => {
     if (!sesi) return null;
 
-    const dariSesi = labDariSesi(sesi);
-    const idLab = dariSesi
-      ? petakanLab(dariSesi.id, LABORATORY_OPTIONS)
-      : null;
-
-    if (dariSesi && idLab) {
-      return {
-        id: idLab,
-        nama: dariSesi.nama,
-        latitude: dariSesi.latitude,
-        longitude: dariSesi.longitude,
-        radiusMeter: dariSesi.radiusMeters,
-      };
-    }
-
-    const dokumen = cariLaboratorium(
-      laboratories,
-      sesi.lab,
-      LABORATORY_OPTIONS,
-    );
-
-    return dokumen ? keLabPresensi(dokumen) : null;
+    return resolusiLabSesi(sesi, laboratories);
   }, [sesi, laboratories]);
 
   const statusLokasi: StatusLokasi = useMemo(() => {
@@ -190,29 +204,7 @@ export function useLayarPindai(_sesiId: string, praktikanId: string) {
 
         setSesi(detailSesi);
 
-        const dariSesi = labDariSesi(detailSesi);
-        const idLab = dariSesi
-          ? petakanLab(dariSesi.id, LABORATORY_OPTIONS)
-          : null;
-
-        const labSesi =
-          dariSesi && idLab
-            ? {
-                id: idLab,
-                nama: dariSesi.nama,
-                latitude: dariSesi.latitude,
-                longitude: dariSesi.longitude,
-                radiusMeter: dariSesi.radiusMeters,
-              }
-            : (() => {
-                const dokumen = cariLaboratorium(
-                  laboratories,
-                  detailSesi.lab,
-                  LABORATORY_OPTIONS,
-                );
-
-                return dokumen ? keLabPresensi(dokumen) : null;
-              })();
+        const labSesi = resolusiLabSesi(detailSesi, laboratories);
 
         const hasilValidasi = validasiPresensi(
           {

@@ -12,6 +12,7 @@ import {
 } from '../types/laboratory';
 
 import type {
+  CakupanLokasiLab,
   Laboratory,
 } from '../types/laboratory';
 
@@ -60,6 +61,13 @@ function parseLaboratory(
     return null;
   }
 
+  const cakupanLokasi: CakupanLokasiLab =
+    data.cakupanLokasi === 'radius-lab' ||
+    data.cakupanLokasi === 'area-gedung' ||
+    data.cakupanLokasi === 'tanpa-batas'
+      ? data.cakupanLokasi
+      : 'radius-lab';
+
   return {
     id,
     code: data.code.trim(),
@@ -68,6 +76,7 @@ function parseLaboratory(
     floor: data.floor,
     location: data.location,
     radiusMeters: data.radiusMeters,
+    cakupanLokasi,
     plusCode: data.plusCode,
     pointType: data.pointType,
     roomCenterVerified: data.roomCenterVerified,

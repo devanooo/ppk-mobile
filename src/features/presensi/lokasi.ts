@@ -1,4 +1,4 @@
-import type { Laboratory, LaboratoryId } from '../maps/types/laboratory';
+import type { CakupanLokasiLab, Laboratory } from '../maps/types/laboratory';
 
 export type LabPresensi = {
   id: string;
@@ -6,10 +6,11 @@ export type LabPresensi = {
   latitude: number;
   longitude: number;
   radiusMeter: number;
+  cakupanLokasi?: CakupanLokasiLab;
 };
 
 export type OpsiLab = {
-  id: LaboratoryId;
+  id: string;
   label: string;
   code?: string;
 };
@@ -54,7 +55,7 @@ function kunciOpsi(opsi: OpsiLab): string[] {
 export function petakanLab(
   kelasLab: string,
   opsi: readonly OpsiLab[],
-): LaboratoryId | null {
+): string | null {
   const dicari = normalisasiNamaLab(kelasLab);
 
   if (!dicari) return null;
@@ -69,16 +70,28 @@ export function petakanLab(
 }
 
 /**
- * Mencari dokumen laboratorium yang sesuai dengan nama lab pada kelas.
- * Bila ada beberapa dokumen dengan id sama, dokumen aktif yang dipilih.
- * Hasil konversi Firestore sudah disaring `isActive` oleh `lab-service`, jadi
- * cabang ini hanya jaring pengaman.
+ * Mencari dokumen laboratorium yang sesuai dengan nama/kode/ID lab pada kelas
+ * atau sesi. Pencocokan pertama dilakukan langsung ke daftar `labs` dari
+ * Firestore agar lab baru di luar opsi bawaan tetap dikenali, lalu fallback ke
+ * `opsi` bawaan bila diperlukan.
  */
 export function cariLaboratorium(
   labs: readonly Laboratory[],
   kelasLab: string,
   opsi: readonly OpsiLab[],
 ): Laboratory | null {
+  const dicari = normalisasiNamaLab(kelasLab);
+
+  if (!dicari) return null;
+
+  const kandidatLangsung = labs.filter((lab) =>
+    kunciOpsi({ id: lab.id, label: lab.name, code: lab.code }).includes(dicari),
+  );
+
+  if (kandidatLangsung.length > 0) {
+    return kandidatLangsung.find((lab) => lab.isActive) ?? kandidatLangsung[0];
+  }
+
   const id = petakanLab(kelasLab, opsi);
 
   if (id === null) return null;
@@ -101,5 +114,6 @@ export function keLabPresensi(lab: Laboratory): LabPresensi {
     latitude: lab.location.latitude,
     longitude: lab.location.longitude,
     radiusMeter: lab.radiusMeters,
+    cakupanLokasi: lab.cakupanLokasi,
   };
 }

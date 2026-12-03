@@ -144,4 +144,36 @@ pastikan(konversi.longitude === 110.443525, 'longitude jadi angka');
 pastikan(konversi.radiusMeter === 40, 'radiusMeters menjadi radiusMeter');
 pastikan(!('radiusMeters' in konversi), 'nama field lama tidak ikut tersalin');
 
+// 8. Lab baru di luar enum bawaan tetap dikenali dari koleksi labs.
+const labBaru = {
+  id: 'lab_jaringan_1',
+  code: 'LAB_JARKOM',
+  name: 'Lab Jaringan',
+  building: 'Gedung E',
+  floor: 2,
+  location: { latitude: -7.052, longitude: 110.444 },
+  radiusMeters: 35,
+  cakupanLokasi: 'tanpa-batas',
+  plusCode: '',
+  pointType: 'manual',
+  roomCenterVerified: true,
+  isActive: true,
+};
+pastikan(
+  cariLaboratorium([labBaru], 'Lab Jaringan', OPSI)?.id === 'lab_jaringan_1',
+  'lab baru dikenali lewat nama',
+);
+pastikan(
+  cariLaboratorium([labBaru], 'LAB_JARKOM', OPSI)?.id === 'lab_jaringan_1',
+  'lab baru dikenali lewat code',
+);
+pastikan(
+  cariLaboratorium([labBaru], 'lab_jaringan_1', OPSI)?.id === 'lab_jaringan_1',
+  'lab baru dikenali lewat id',
+);
+pastikan(
+  keLabPresensi(labBaru).cakupanLokasi === 'tanpa-batas',
+  'cakupanLokasi ikut tersalin di keLabPresensi',
+);
+
 console.log(`LULUS: ${jumlah} pemeriksaan lokasi`);

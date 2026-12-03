@@ -163,12 +163,29 @@ export function validasiPresensi(
     return tolak('LAB_TANPA_RADIUS');
   }
 
-  // 5. Pastikan lokasi perangkat tersedia.
+  // 5. Lab dengan cakupan 'tanpa-batas' tidak mewajibkan pengecekan radius.
+  if (input.lab.cakupanLokasi === 'tanpa-batas') {
+    const jarakMeter = input.lokasi
+      ? deps.hitungJarak(input.lokasi, {
+          latitude: input.lab.latitude,
+          longitude: input.lab.longitude,
+        })
+      : 0;
+
+    return {
+      ok: true,
+      lab: input.lab,
+      jarakMeter,
+      qrExp: dibaca.payload.exp,
+    };
+  }
+
+  // 6. Pastikan lokasi perangkat tersedia.
   if (!input.lokasi) {
     return tolak('LOKASI_TIDAK_TERSEDIA');
   }
 
-  // 6. Hitung jarak perangkat ke titik pusat laboratorium.
+  // 7. Hitung jarak perangkat ke titik pusat laboratorium.
   const jarakMeter = deps.hitungJarak(input.lokasi, {
     latitude: input.lab.latitude,
     longitude: input.lab.longitude,

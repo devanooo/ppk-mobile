@@ -279,7 +279,7 @@ export function LabAslabScreen({
                 label="Bulk Insert"
                 onPress={() => setModalBulkTerbuka(true)}
                 size="sm"
-                variant="secondary"
+                variant="primary"
               />
             </View>
 
