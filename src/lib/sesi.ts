@@ -15,7 +15,7 @@ import {
   type Timestamp,
 } from 'firebase/firestore';
 
-import { pesanDariGalat } from './izin-aturan';
+import { pesanDariGalat } from './izin-aturan.ts';
 import {
   JAM_MAKSIMAL_OPERASIONAL_SESI,
   JAM_MINIMAL_OPERASIONAL_SESI,
@@ -24,7 +24,7 @@ import {
   validasiJamOperasionalBukaSesi,
   validasiRentangJamOperasionalSesi,
   waktuJakarta,
-} from './validasi';
+} from './validasi.ts';
 
 export {
   JAM_MAKSIMAL_OPERASIONAL_SESI,

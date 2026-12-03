@@ -12,7 +12,13 @@ import {
 } from '@/components/ui';
 import { MaxContentWidth } from '@/constants/theme';
 import { BadgeKlasifikasiAi, BadgeStatusIzin } from './badge-status-izin';
-import { formatWaktuIzin, labelKategoriPengajuan } from './format-izin';
+import {
+  formatSkorSentimen,
+  formatWaktuIzin,
+  labelKategoriAi,
+  labelKategoriPengajuan,
+  labelSentimen,
+} from './format-izin';
 import type { Izin } from '@/features/izin/types';
 import type { SesiPraktikan } from '@/lib/izin-sesi';
 
@@ -49,6 +55,9 @@ export function DetailIzinAsisten({
   const bisaDiputuskan = izin?.status === 'menunggu';
   const waktuKirim = formatWaktuIzin(izin?.dibuatPada);
   const waktuPutus = formatWaktuIzin(izin?.diputuskanPada);
+  const hasilAi = izin?.hasilAnalisisAi;
+  const waktuAnalisis = formatWaktuIzin(hasilAi?.dianalisisPada);
+  const skorAnalisis = formatSkorSentimen(hasilAi?.skor);
 
   return (
     <Screen padded={false}>
@@ -110,11 +119,38 @@ export function DetailIzinAsisten({
               </Card>
 
               <View className="mt-four">
-                <BadgeKlasifikasiAi kategori={izin.kategoriAi} status={izin.klasifikasiStatus} />
+                <BadgeKlasifikasiAi
+                  kategori={labelKategoriAi(izin.kategoriAi)}
+                  status={izin.klasifikasiStatus}
+                />
                 <Text className="mt-two text-small text-textSecondary">
                   Hasil AI hanya saran. Keputusan tetap milikmu.
                 </Text>
               </View>
+
+              {hasilAi ? (
+                <Card className="mt-four" tone="muted">
+                  <Text className="text-caption text-textSecondary">
+                    Hasil analisis sentimen AI
+                  </Text>
+                  <Text className="mt-one text-body font-semibold text-text">
+                    {labelSentimen(hasilAi.label)}
+                  </Text>
+                  {skorAnalisis ? (
+                    <Text className="mt-two text-small text-textSecondary">
+                      Skor keyakinan {skorAnalisis}
+                    </Text>
+                  ) : null}
+                  {hasilAi.ringkasan ? (
+                    <Text className="mt-two text-body text-text">{hasilAi.ringkasan}</Text>
+                  ) : null}
+                  {waktuAnalisis ? (
+                    <Text className="mt-one text-small text-textSecondary">
+                      Dianalisis pukul {waktuAnalisis}
+                    </Text>
+                  ) : null}
+                </Card>
+              ) : null}
 
               {umpanBalik ? (
                 <Banner

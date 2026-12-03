@@ -122,7 +122,7 @@ export function pesanDariGalat(galat: unknown, cadangan: string = PESAN_IZIN.gag
 
   switch (kode) {
     case 'permission-denied':
-      return cadangan;
+      return 'Kamu tidak punya akses untuk melakukan ini';
     case 'unavailable':
       return 'Tidak dapat terhubung ke server, coba lagi';
     case 'not-found':
