@@ -4,10 +4,12 @@ import type { Firestore } from 'firebase/firestore';
 
 import { dengarkanIzinSaya } from '@/lib/izin';
 import { bacaSesiPraktikan } from '@/lib/izin-sesi';
+import { dengarkanPresensiSaya } from '@/lib/presensi';
 
 type HasilPeserta = {
   pesertaIds: string[];
   sudahAdaIzin: boolean;
+  sudahPresensi: boolean;
   siap: boolean;
   pesanGalat?: string;
 };
@@ -15,6 +17,7 @@ type HasilPeserta = {
 const BELUM_SIAP: HasilPeserta = {
   pesertaIds: [],
   sudahAdaIzin: false,
+  sudahPresensi: false,
   siap: false,
 };
 
@@ -25,6 +28,7 @@ export function useSesiPeserta(
 ): HasilPeserta {
   const [pesertaIds, setPesertaIds] = useState<string[]>();
   const [sudahAdaIzin, setSudahAdaIzin] = useState<boolean>();
+  const [sudahPresensi, setSudahPresensi] = useState<boolean>();
   const [pesanGalat, setPesanGalat] = useState<string>();
   
   const kunci =
@@ -39,6 +43,7 @@ export function useSesiPeserta(
     setKunciTerakhir(kunci);
     setPesertaIds(undefined);
     setSudahAdaIzin(undefined);
+    setSudahPresensi(undefined);
     setPesanGalat(undefined);
   }
 
@@ -96,6 +101,20 @@ export function useSesiPeserta(
     );
   }, [db, sesiId, praktikanId]);
 
+  useEffect(() => {
+    if (!db || !sesiId || !praktikanId) return;
+
+    return dengarkanPresensiSaya(db, sesiId, praktikanId, (hasil) => {
+      if (!hasil.ok) {
+        setSudahPresensi(undefined);
+        setPesanGalat(hasil.pesan);
+        return;
+      }
+
+      setSudahPresensi(hasil.data !== null);
+    });
+  }, [db, sesiId, praktikanId]);
+
   if (!db || !sesiId || !praktikanId) {
     return {
       ...BELUM_SIAP,
@@ -106,12 +125,14 @@ export function useSesiPeserta(
   const siap =
     pesertaIds !== undefined &&
     sudahAdaIzin !== undefined &&
+    sudahPresensi !== undefined &&
     !pesanGalat;
 
   if (!siap) {
     return {
       pesertaIds: pesertaIds ?? [],
       sudahAdaIzin: sudahAdaIzin ?? false,
+      sudahPresensi: sudahPresensi ?? false,
       siap: false,
       pesanGalat,
     };
@@ -120,6 +141,7 @@ export function useSesiPeserta(
   return {
     pesertaIds,
     sudahAdaIzin,
+    sudahPresensi,
     siap: true,
   };
 }

@@ -652,6 +652,9 @@ match /nomorInduk/{nim} {
           && request.resource.data.alasan is string
           && request.resource.data.alasan.size() >= 5
           && request.resource.data.alasan.size() <= 500
+          && !exists(
+            /databases/$(database)/documents/sesi/$(sesiId)/presensi/$(praktikanId)
+          )
           && sesiInduk().status != 'ditutup'
           && request.auth.uid in kelasInduk().pesertaIds;
 

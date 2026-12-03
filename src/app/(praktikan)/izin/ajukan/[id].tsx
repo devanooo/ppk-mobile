@@ -10,7 +10,7 @@ import { MenuProfilPraktikan } from '@/features/praktikan/menu-profil';
 import { klasifikasiAlasan } from '@/lib/ai';
 import { db } from '@/lib/firebase';
 import { ajukanIzin, klasifikasiUlangIzin, simpanHasilKlasifikasi } from '@/lib/izin';
-import { bolehDiajukan, validasiAlasan } from '@/lib/izin-aturan';
+import { PESAN_IZIN, bolehDiajukan, validasiAlasan } from '@/lib/izin-aturan';
 import { kirimEventNotifikasi } from '@/lib/notifikasi';
 import { useSession } from '@/store/session-store';
 
@@ -59,6 +59,7 @@ export default function AjukanIzinDetailScreen() {
       pesertaIds: peserta.pesertaIds,
       praktikanId,
       sudahAda: peserta.sudahAdaIzin,
+      sudahPresensi: peserta.sudahPresensi,
     });
   }, [sesiAktif, praktikanId, peserta]);
 
@@ -110,6 +111,12 @@ export default function AjukanIzinDetailScreen() {
     if (!sesiAktif || !praktikanId) {
       setKonfirmasiTerbuka(false);
       setUmpanBalik({ jenis: 'gagal', pesan: 'Data sesi belum tersedia' });
+      return;
+    }
+
+    if (peserta.sudahPresensi) {
+      setKonfirmasiTerbuka(false);
+      setUmpanBalik({ jenis: 'gagal', pesan: PESAN_IZIN.sudahPresensi });
       return;
     }
 
@@ -237,6 +244,7 @@ export default function AjukanIzinDetailScreen() {
       profil={<MenuProfilPraktikan />}
       sedangKirim={sedangKirim}
       sesi={sesiAktif}
+      sudahPresensi={peserta.sudahPresensi}
       statusSesi={status}
       tampilkanGalatAlasan={tampilkanGalatAlasan}
       umpanBalik={umpanBalik}

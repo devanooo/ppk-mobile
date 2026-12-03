@@ -26,6 +26,8 @@ export const PESAN_IZIN = {
   alasanTerlaluPendek: `Alasan minimal ${PANJANG_ALASAN.minimum} karakter`,
   alasanTerlaluPanjang: `Alasan maksimal ${PANJANG_ALASAN.maksimum} karakter`,
   pengajuanGanda: 'Pengajuan izin sudah ada untuk sesi ini',
+  sudahPresensi:
+    'Anda sudah melakukan presensi pada sesi praktikum ini. Pengajuan izin tidak dapat dilakukan.',
   sesiDitutup: 'Sesi sudah ditutup, pengajuan izin tidak dapat dibuat',
   bukanPeserta: 'Kamu tidak terdaftar pada sesi ini',
   sudahDiputuskan: 'Pengajuan izin ini sudah diputuskan',
@@ -95,14 +97,20 @@ export function bolehDiajukan({
   pesertaIds,
   praktikanId,
   sudahAda,
+  sudahPresensi = false,
 }: {
   statusSesi: 'belum-dibuka' | 'dibuka' | 'ditutup';
   pesertaIds: string[];
   praktikanId: string;
   sudahAda: boolean;
+  sudahPresensi?: boolean;
 }): HasilAksi {
   if (!pesertaIds.includes(praktikanId)) {
     return { ok: false, pesan: PESAN_IZIN.bukanPeserta };
+  }
+
+  if (sudahPresensi) {
+    return { ok: false, pesan: PESAN_IZIN.sudahPresensi };
   }
 
   if (statusSesi === 'ditutup') {
