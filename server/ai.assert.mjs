@@ -226,4 +226,31 @@ pastikan(
   'analisisIzinLengkap tetap memakai model sentimen lokal',
 );
 
+const kategoriSaja = await analisisIzinLengkap('lomba PIMNAS', {
+  env: envLlm,
+  fetchImpl: async () => ({
+    ok: true,
+    json: async () => ({
+      choices: [{ message: { content: 'kegiatan-kampus' } }],
+    }),
+  }),
+});
+pastikan(
+  kategoriSaja.ok === true && kategoriSaja.klasifikasiStatus === 'selesai',
+  'kategori LLM berhasil tetap membuat klasifikasiStatus selesai walau sentimen unknown_vocabulary',
+);
+pastikan(
+  kategoriSaja.kategoriAi === 'kegiatan-kampus',
+  'kategoriAi tetap terisi saat sentimen tidak mengenal kosakata',
+);
+pastikan(
+  kategoriSaja.hasilAnalisisAi === undefined,
+  'hasilAnalisisAi tidak dipalsukan saat sentimen unknown_vocabulary',
+);
+pastikan(
+  kategoriSaja.pesan ===
+    'Analisis sentimen gagal, kata kata diluar kosakata model',
+  'pesan peringatan sentimen di luar kosakata muncul saat hanya kategori yang berhasil',
+);
+
 console.log(`OK ${jumlah} pemeriksaan AI server`);
