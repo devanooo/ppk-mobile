@@ -13,6 +13,16 @@ export default ({ config }) => ({
     ...(config.plugins ?? []),
 
     [
+      "expo-build-properties",
+      {
+        android: {
+          extraProguardRules:
+            "-keep class * extends androidx.room.RoomDatabase { <init>(); }\n-keep class * extends androidx.work.InputMerger { <init>(); }",
+        },
+      },
+    ],
+
+    [
       "react-native-maps",
       {
         androidGoogleMapsApiKey:
