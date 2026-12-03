@@ -48,6 +48,11 @@ export default function TambahSesiAslabRoute() {
   }
 
   function kembali() {
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
+
     router.replace({
       pathname: '/(aslab)/lab/kelas/[kelasId]',
       params: { kelasId },
@@ -65,10 +70,16 @@ export default function TambahSesiAslabRoute() {
     });
 
     if (hasil.ok) {
-      router.replace({
+      const tujuan = {
         pathname: '/(aslab)/lab/kelas/[kelasId]',
         params: { kelasId, pesan: hasil.pesan, jenis: 'sukses' },
-      } as never);
+      } as never;
+
+      if (router.canGoBack()) {
+        router.dismissTo(tujuan);
+      } else {
+        router.replace(tujuan);
+      }
     }
 
     return hasil;
@@ -100,14 +111,11 @@ export default function TambahSesiAslabRoute() {
   return (
     <Screen edges={['top', 'bottom', 'left', 'right']} padded={false}>
       <FormSesiAslab
+        daftarLab={daftarLab}
         lab={kelas.lab}
         labAwal={labAwal}
         namaKelas={kelas.nama}
         onBatal={kembali}
-        onPilihDiMaps={() => {
-          router.push({ pathname: '/maps', params: { mode: 'select' } });
-        }}
-        onSelesai={kembali}
         onSimpan={simpan}
         sesi={null}
       />
