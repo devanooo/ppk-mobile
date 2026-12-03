@@ -136,7 +136,7 @@ async function tangani(req, res) {
           dianalisisPada: dianalisisPada.toISOString(),
         }
       : null,
-    pesan: hasil.ok ? undefined : hasil.pesan,
+    ...(hasil.pesan ? { pesan: hasil.pesan } : {}),
   });
 }
 

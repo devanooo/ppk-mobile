@@ -41,16 +41,20 @@ export type KategoriAlasanKlien = (typeof KATEGORI_ALASAN_KLIEN)[number];
 export const PESAN_AI_KLIEN = {
   bukanLogin: 'Sesi login berakhir, masuk ulang',
   gagal: 'Analisis sentimen alasan tidak tersedia',
+  sentimenKosakataTidakDikenal:
+    'Analisis sentimen gagal, kata kata diluar kosakata model',
 } as const;
 
 export type HasilKlasifikasiKlien =
   | {
       ok: true;
-      hasilAnalisisAi: HasilAnalisisSentimenKlien;
+      hasilAnalisisAi?: HasilAnalisisSentimenKlien;
       /** Kategori isi alasan dari backend; `undefined` bila tak dikenali. */
       kategoriAi?: KategoriAlasanKlien;
       /** Alias `kategoriAi` untuk pemanggil lama. */
       kategori?: KategoriAlasanKlien;
+      /** Pesan peringatan bila hanya kategori yang berhasil tanpa sentimen. */
+      pesan?: string;
     }
   | {
       ok: false;
@@ -137,6 +141,15 @@ export function bacaResponsKlasifikasi(
       },
       ...kategori,
     };
+  }
+
+  if (kategoriAi) {
+    const pesan =
+      typeof badan.pesan === 'string' && badan.pesan
+        ? badan.pesan
+        : PESAN_AI_KLIEN.sentimenKosakataTidakDikenal;
+
+    return { ok: true, ...kategori, pesan };
   }
 
   return { ok: false, pesan: PESAN_AI_KLIEN.gagal, ...kategori };

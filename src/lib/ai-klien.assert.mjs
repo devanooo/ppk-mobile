@@ -111,6 +111,20 @@ hasil = bacaResponsKlasifikasi(200, {
 });
 pastikan(!hasil.ok, 'selesai tanpa hasilAnalisisAi dianggap gagal');
 
+// Kategori saja berhasil walau sentimen kosong (unknown_vocabulary).
+hasil = bacaResponsKlasifikasi(200, {
+  ok: true,
+  klasifikasiStatus: 'selesai',
+  kategoriAi: 'kegiatan-kampus',
+  hasilAnalisisAi: null,
+});
+pastikan(
+  hasil.ok &&
+    hasil.kategoriAi === 'kegiatan-kampus' &&
+    hasil.pesan === 'Analisis sentimen gagal, kata kata diluar kosakata model',
+  'kategoriAi saja dengan status selesai tetap ok:true dan membawa pesan sentimen',
+);
+
 // Label di luar daftar ditolak.
 hasil = bacaResponsKlasifikasi(200, {
   ok: true,

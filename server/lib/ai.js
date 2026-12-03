@@ -31,6 +31,8 @@ const KATEGORI_ALASAN = [
 const PESAN_AI_SERVER = {
   alasanKosong: 'Alasan izin kosong',
   kosakataTidakDikenal: 'Alasan tidak memiliki kosakata yang dikenali model',
+  sentimenKosakataTidakDikenal:
+    'Analisis sentimen gagal, kata kata diluar kosakata model',
   gagalInference: 'Model sentimen gagal memproses alasan',
 };
 
@@ -228,14 +230,23 @@ async function klasifikasiKategoriLlm(
 }
 
 function gabungkanHasil(sentimen, kategoriAi) {
+  const berhasil = sentimen.ok || Boolean(kategoriAi);
+  const pesanParsial =
+    !sentimen.ok && Boolean(kategoriAi)
+      ? sentimen.pesan === PESAN_AI_SERVER.kosakataTidakDikenal
+        ? PESAN_AI_SERVER.sentimenKosakataTidakDikenal
+        : sentimen.pesan
+      : undefined;
+  const pesan = berhasil ? pesanParsial : sentimen.pesan;
+
   return {
-    ok: sentimen.ok,
-    klasifikasiStatus: sentimen.klasifikasiStatus,
+    ok: berhasil,
+    klasifikasiStatus: berhasil ? 'selesai' : 'gagal',
     ...(kategoriAi ? { kategoriAi } : {}),
     ...(sentimen.hasilAnalisisAi
       ? { hasilAnalisisAi: sentimen.hasilAnalisisAi }
       : {}),
-    ...(sentimen.pesan ? { pesan: sentimen.pesan } : {}),
+    ...(pesan ? { pesan } : {}),
   };
 }
 
