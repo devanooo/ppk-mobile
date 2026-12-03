@@ -124,6 +124,16 @@ export function DashboardAslabScreen({
     [keuanganTerfilter],
   );
 
+  const ringkasanBelumLunas = useMemo(() => {
+    let belumDibayar = 0;
+    let menunggu = 0;
+    for (const item of keuanganTerfilter) {
+      if (item.status === 'belum-dibayar') belumDibayar += 1;
+      else if (item.status === 'pending') menunggu += 1;
+    }
+    return { belumDibayar, menunggu };
+  }, [keuanganTerfilter]);
+
   return (
     <KerangkaTabAslab
       judul="Dashboard Aslab"
@@ -230,7 +240,8 @@ export function DashboardAslabScreen({
                     {formatRupiah(totalDendaLunas)}
                   </Text>
                   <Text className="text-caption text-textSecondary">
-                    {keuanganTerfilter.length} catatan tagihan pada rentang ini
+                    {ringkasanBelumLunas.belumDibayar} belum bayar ·{' '}
+                    {ringkasanBelumLunas.menunggu} menunggu pembayaran
                   </Text>
                 </>
               )}
