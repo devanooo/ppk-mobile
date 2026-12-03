@@ -140,6 +140,7 @@ export interface PembayaranFirestore {
   tagihanId: string;
   orderId: string;
   praktikanId: string;
+  mataKuliahId?: string;
   laboratoriumId: string;
   nominal: number;
   status: StatusPembayaranFirestore;
