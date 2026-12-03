@@ -70,9 +70,9 @@ export default function AslabLayout() {
           tabBarIcon: ({ color }) => (
             <SymbolView
               name={{
-                ios: 'arrow.triangle.branch',
-                android: 'alt_route',
-                web: 'alt_route',
+                ios: 'person.2',
+                android: 'group',
+                web: 'group',
               }}
               tintColor={color}
             />

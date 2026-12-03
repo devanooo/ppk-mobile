@@ -10,6 +10,8 @@ type PilihLabDropdownProps = {
   nilai: string;
   onPilih: (labId: string) => void;
   accessibilityLabel?: string;
+  dalamModal?: boolean;
+  disabled?: boolean;
 };
 
 /**
@@ -21,6 +23,8 @@ export function PilihLabDropdown({
   nilai,
   onPilih,
   accessibilityLabel = 'Pilih lab fisik utama',
+  dalamModal = false,
+  disabled = false,
 }: PilihLabDropdownProps) {
   const [terbuka, setTerbuka] = useState(false);
   const [kataKunci, setKataKunci] = useState('');
@@ -49,16 +53,95 @@ export function PilihLabDropdown({
     tutup();
   }
 
-  return (
+  const daftarIsi = (
     <>
+      <SearchBar
+        accessibilityLabel="Cari lab fisik"
+        nilai={kataKunci}
+        onUbah={setKataKunci}
+        placeholder="Cari nama, kode, atau gedung"
+      />
+
+      <ScrollView
+        className={dalamModal ? 'max-h-48' : 'max-h-64'}
+        keyboardShouldPersistTaps="handled"
+        nestedScrollEnabled
+      >
+        {labTerfilter.length === 0 ? (
+          <View className="items-center py-four">
+            <Text className="text-small text-textSecondary">
+              Lab fisik tidak ditemukan.
+            </Text>
+          </View>
+        ) : (
+          <View className="gap-one">
+            {labTerfilter.map((lab) => {
+              const aktif = lab.id === nilai;
+              return (
+                <Pressable
+                  key={lab.id}
+                  accessibilityLabel={`${lab.name} (${lab.code})`}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: aktif }}
+                  onPress={() => pilih(lab.id)}
+                  className={`min-h-touch flex-row items-center justify-between gap-two rounded-md px-three py-two ${
+                    aktif
+                      ? 'bg-backgroundSelected'
+                      : 'active:bg-backgroundSelected'
+                  }`}
+                >
+                  <View className="flex-1">
+                    <Text
+                      className={`text-small ${
+                        aktif
+                          ? 'font-semibold text-primary'
+                          : 'font-medium text-text'
+                      }`}
+                      numberOfLines={1}
+                    >
+                      {lab.name} ({lab.code})
+                      {!lab.isActive ? ' · Nonaktif' : ''}
+                    </Text>
+                    <Text
+                      className="text-caption text-textSecondary"
+                      numberOfLines={1}
+                    >
+                      {lab.building}
+                    </Text>
+                  </View>
+                  {aktif ? (
+                    <Text className="text-small font-bold text-primary">
+                      ✓
+                    </Text>
+                  ) : null}
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+      </ScrollView>
+    </>
+  );
+
+  const nonaktif = disabled || daftarLab.length === 0;
+
+  return (
+    <View className="gap-two">
       <Pressable
         accessibilityLabel={`${accessibilityLabel}. Terpilih ${terpilih ? terpilih.name : 'belum dipilih'}`}
         accessibilityRole="button"
-        accessibilityState={{ expanded: terbuka, disabled: daftarLab.length === 0 }}
-        disabled={daftarLab.length === 0}
-        onPress={() => setTerbuka(true)}
+        accessibilityState={{ expanded: terbuka, disabled: nonaktif }}
+        disabled={nonaktif}
+        onPress={() => {
+          if (dalamModal) {
+            setTerbuka((sebelum) => !sebelum);
+            setKataKunci('');
+          } else {
+            setTerbuka(true);
+          }
+        }}
         className={`min-h-touch flex-row items-center justify-between gap-two rounded-md border border-border bg-backgroundElement px-three ${
-          daftarLab.length === 0 ? 'opacity-50' : 'active:bg-backgroundSelected'
+          nonaktif ? 'opacity-50' : 'active:bg-backgroundSelected'
         }`}
       >
         <Text
@@ -71,111 +154,59 @@ export function PilihLabDropdown({
             ? `${terpilih.name} (${terpilih.code})`
             : 'Pilih lab fisik utama'}
         </Text>
-        <Text className="text-small text-textSecondary">▾</Text>
+        <Text className="text-small text-textSecondary">
+          {terbuka && dalamModal ? '▴' : '▾'}
+        </Text>
       </Pressable>
 
-      <Modal
-        animationType="fade"
-        onRequestClose={tutup}
-        statusBarTranslucent
-        transparent
-        visible={terbuka}
-      >
-        <View className="flex-1 items-center justify-center bg-overlay/50 px-four">
-          <Pressable
-            accessibilityLabel="Tutup pemilih lab fisik"
-            accessibilityRole="button"
-            className="absolute inset-0"
-            onPress={tutup}
-          />
+      {dalamModal && terbuka ? (
+        <View className="gap-two rounded-lg border border-border bg-surfaceMuted p-two">
+          {daftarIsi}
+        </View>
+      ) : null}
 
-          <View
-            accessibilityViewIsModal
-            className="w-full max-w-md gap-three rounded-xl border border-border bg-backgroundElement p-four"
-            style={gayaBayangan}
-          >
-            <View className="flex-row items-center justify-between gap-two">
-              <Text className="text-subtitle font-semibold text-text">
-                Pilih Lab Fisik Utama
-              </Text>
-              <Pressable
-                accessibilityLabel="Tutup daftar lab fisik"
-                accessibilityRole="button"
-                onPress={tutup}
-                className="min-h-touch min-w-touch items-center justify-center rounded-md px-two active:bg-backgroundSelected"
-              >
-                <Text className="text-small font-semibold text-textSecondary">
-                  Tutup
-                </Text>
-              </Pressable>
-            </View>
-
-            <SearchBar
-              accessibilityLabel="Cari lab fisik"
-              nilai={kataKunci}
-              onUbah={setKataKunci}
-              placeholder="Cari nama, kode, atau gedung"
+      {!dalamModal ? (
+        <Modal
+          animationType="fade"
+          onRequestClose={tutup}
+          statusBarTranslucent
+          transparent
+          visible={terbuka}
+        >
+          <View className="flex-1 items-center justify-center bg-overlay/50 px-four">
+            <Pressable
+              accessibilityLabel="Tutup pemilih lab fisik"
+              accessibilityRole="button"
+              className="absolute inset-0"
+              onPress={tutup}
             />
 
-            <ScrollView
-              className="max-h-64"
-              keyboardShouldPersistTaps="handled"
+            <View
+              accessibilityViewIsModal
+              className="w-full max-w-md gap-three rounded-xl border border-border bg-backgroundElement p-four"
+              style={gayaBayangan}
             >
-              {labTerfilter.length === 0 ? (
-                <View className="items-center py-four">
-                  <Text className="text-small text-textSecondary">
-                    Lab fisik tidak ditemukan.
+              <View className="flex-row items-center justify-between gap-two">
+                <Text className="text-subtitle font-semibold text-text">
+                  Pilih Lab Fisik Utama
+                </Text>
+                <Pressable
+                  accessibilityLabel="Tutup daftar lab fisik"
+                  accessibilityRole="button"
+                  onPress={tutup}
+                  className="min-h-touch min-w-touch items-center justify-center rounded-md px-two active:bg-backgroundSelected"
+                >
+                  <Text className="text-small font-semibold text-textSecondary">
+                    Tutup
                   </Text>
-                </View>
-              ) : (
-                <View className="gap-one">
-                  {labTerfilter.map((lab) => {
-                    const aktif = lab.id === nilai;
-                    return (
-                      <Pressable
-                        key={lab.id}
-                        accessibilityLabel={`${lab.name} (${lab.code})`}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: aktif }}
-                        onPress={() => pilih(lab.id)}
-                        className={`min-h-touch flex-row items-center justify-between gap-two rounded-md px-three py-two ${
-                          aktif
-                            ? 'bg-backgroundSelected'
-                            : 'active:bg-backgroundSelected'
-                        }`}
-                      >
-                        <View className="flex-1">
-                          <Text
-                            className={`text-small ${
-                              aktif
-                                ? 'font-semibold text-primary'
-                                : 'font-medium text-text'
-                            }`}
-                            numberOfLines={1}
-                          >
-                            {lab.name} ({lab.code})
-                          </Text>
-                          <Text
-                            className="text-caption text-textSecondary"
-                            numberOfLines={1}
-                          >
-                            {lab.building}
-                          </Text>
-                        </View>
-                        {aktif ? (
-                          <Text className="text-small font-bold text-primary">
-                            ✓
-                          </Text>
-                        ) : null}
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              )}
-            </ScrollView>
+                </Pressable>
+              </View>
+
+              {daftarIsi}
+            </View>
           </View>
-        </View>
-      </Modal>
-    </>
+        </Modal>
+      ) : null}
+    </View>
   );
 }
