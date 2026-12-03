@@ -28,7 +28,9 @@ function klienSnap() {
 
 /** Midtrans membatasi `order_id` 50 karakter dan unik per transaksi. */
 function buatOrderId(tagihanId, percobaan) {
-  return `${tagihanId}_${percobaan}`.slice(0, 50);
+  const akhiran = `_${percobaan}`;
+  const maksAwalan = Math.max(0, 50 - akhiran.length);
+  return `${String(tagihanId).slice(0, maksAwalan)}${akhiran}`.slice(0, 50);
 }
 
 async function tangani(req, res) {
@@ -90,7 +92,7 @@ async function tangani(req, res) {
     },
     item_details: [
       {
-        id: tagihanId,
+        id: String(tagihanId).slice(0, 50),
         price: Math.round(tagihan.nominal),
         quantity: 1,
         name: 'Denda keterlambatan praktikum',
