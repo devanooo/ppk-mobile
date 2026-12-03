@@ -106,11 +106,13 @@ async function tangani(req, res) {
 
   const sekarang = new Date();
   const laboratoriumId = tagihan.laboratoriumId || tagihan.labId || '';
+  const mataKuliahId = tagihan.mataKuliahId || '';
 
   await toko.collection('pembayaran').doc(orderId).create({
     tagihanId,
     orderId,
     praktikanId: pemanggil.uid,
+    mataKuliahId,
     laboratoriumId,
     nominal: Math.round(tagihan.nominal),
     status: 'pending',

@@ -167,27 +167,6 @@ service cloud.firestore {
         allow read: if masuk();
         allow write: if false;
       }
-
-      match /penugasanAslab/{penugasanId} {
-        allow read: if masuk()
-          && (aslab() || asprak());
-        allow create: if aslab()
-          && penugasanId == request.auth.uid
-          && request.resource.data.keys().hasAll([
-            'uid', 'aslabId', 'mataKuliahId', 'labId', 'status', 'dibuatPada'
-          ])
-          && request.resource.data.keys().hasOnly([
-            'uid', 'aslabId', 'mataKuliahId', 'labId', 'status', 'dibuatPada'
-          ])
-          && request.resource.data.uid == request.auth.uid
-          && request.resource.data.aslabId == request.auth.uid
-          && request.resource.data.mataKuliahId == profil(request.auth.uid).mataKuliahId
-          && request.resource.data.labId == labId
-          && request.resource.data.status == 'aktif'
-          && request.resource.data.dibuatPada == request.time;
-        allow update: if false;
-        allow delete: if aslab() && penugasanId == request.auth.uid;
-      }
     }
 
     // -----------------------------------------------------------------------
@@ -652,6 +631,9 @@ match /nomorInduk/{nim} {
           && request.resource.data.alasan is string
           && request.resource.data.alasan.size() >= 5
           && request.resource.data.alasan.size() <= 500
+          && !exists(
+            /databases/$(database)/documents/sesi/$(sesiId)/presensi/$(praktikanId)
+          )
           && sesiInduk().status != 'ditutup'
           && request.auth.uid in kelasInduk().pesertaIds;
 
@@ -697,12 +679,7 @@ match /nomorInduk/{nim} {
         && resource.data.praktikanId == request.auth.uid
       ) || (
         aslab()
-        && exists(
-          /databases/$(database)/documents/labs/$(resource.data.laboratoriumId)/penugasanAslab/$(request.auth.uid)
-        )
-        && get(
-          /databases/$(database)/documents/labs/$(resource.data.laboratoriumId)/penugasanAslab/$(request.auth.uid)
-        ).data.status == 'aktif'
+        && resource.data.mataKuliahId == profil(request.auth.uid).mataKuliahId
       );
 
       allow create, update, delete: if false;

@@ -555,17 +555,6 @@ export async function buatLaboratorium(
 
     if (konteks?.aslabId && konteks.mataKuliahId) {
       batch.set(
-        doc(db, KOLEKSI_LABS, labId, 'penugasanAslab', konteks.aslabId),
-        {
-          uid: konteks.aslabId,
-          aslabId: konteks.aslabId,
-          mataKuliahId: konteks.mataKuliahId,
-          labId,
-          status: 'aktif',
-          dibuatPada: serverTimestamp(),
-        },
-      );
-      batch.set(
         doc(db, 'mataKuliah', konteks.mataKuliahId, KOLEKSI_LABS, labId),
         {
           labId,
@@ -743,9 +732,6 @@ export async function hapusLaboratoriumJikaBelumDipakai(
 
     const batch = writeBatch(db);
     batch.delete(doc(db, KOLEKSI_LABS, labId));
-    batch.delete(
-      doc(db, KOLEKSI_LABS, labId, 'penugasanAslab', konteks.aslabId),
-    );
     batch.delete(
       doc(db, 'mataKuliah', konteks.mataKuliahId, KOLEKSI_LABS, labId),
     );
