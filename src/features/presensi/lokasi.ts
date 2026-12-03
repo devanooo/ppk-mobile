@@ -1,7 +1,7 @@
 import type { Laboratory, LaboratoryId } from '../maps/types/laboratory';
 
 export type LabPresensi = {
-  id: LaboratoryId;
+  id: string;
   nama: string;
   latitude: number;
   longitude: number;

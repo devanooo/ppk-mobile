@@ -6,7 +6,6 @@ import { pilihLaboratorium } from '@/features/maps/pemilihan-lab';
 
 import type {
   Laboratory,
-  LaboratoryId,
 } from '@/features/maps/types/laboratory';
 
 export default function MapsRoute() {
@@ -30,7 +29,7 @@ export default function MapsRoute() {
       mode={modePilih ? 'select' : 'view'}
       initialLabId={
         !modePilih && idLab
-          ? (idLab as LaboratoryId)
+          ? idLab
           : undefined
       }
       onSelectLocation={modePilih ? pilihLab : undefined}

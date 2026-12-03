@@ -15,8 +15,8 @@ export enum LaboratoryCode {
 }
 
 export interface Laboratory {
-  id: LaboratoryId;
-  code: LaboratoryCode;
+  id: string;
+  code: string;
   name: string;
   building: string;
   floor: number | null;

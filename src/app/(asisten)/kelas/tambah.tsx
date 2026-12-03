@@ -24,6 +24,7 @@ export default function TambahKelasRoute() {
   const opsiLab = LABORATORY_OPTIONS.find(
     (opsi) => String(opsi.id) === labTerpilih?.id,
   );
+  const labelLabTerpilih = opsiLab?.label ?? labTerpilih?.nama;
 
   useEffect(() => {
     kosongkanPilihanLaboratorium();
@@ -47,7 +48,15 @@ export default function TambahKelasRoute() {
   async function simpan(nama: string) {
     const namaKelas = nama.trim();
 
-    if (menyimpan || !asistenId || !namaKelas || !opsiLab) return;
+    if (
+      menyimpan ||
+      !asistenId ||
+      !namaKelas ||
+      !labTerpilih ||
+      !labelLabTerpilih
+    ) {
+      return;
+    }
 
     setBanner(null);
     setMenyimpan(true);
@@ -56,7 +65,7 @@ export default function TambahKelasRoute() {
       const hasil = await buatKelas({
         db,
         nama: namaKelas,
-        lab: opsiLab.label,
+        lab: labelLabTerpilih,
         asistenId,
       });
 
@@ -93,8 +102,8 @@ export default function TambahKelasRoute() {
   return (
     <TambahKelasScreen
       banner={banner}
-      labTerpilih={opsiLab ? labTerpilih : null}
-      labelLab={opsiLab?.label ?? 'Belum dipilih'}
+      labTerpilih={labTerpilih}
+      labelLab={labelLabTerpilih ?? 'Belum dipilih'}
       menyimpan={menyimpan}
       onBatal={kembali}
       onPilihDiMaps={pilihDiMaps}
