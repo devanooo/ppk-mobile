@@ -14,7 +14,6 @@ import type {
   KelasAktivitas,
   StatusAktivitas,
 } from '../types/activity';
-import type { LaboratoryId } from '../types/laboratory';
 import { pilihAktivitas } from '../utils/activity';
 
 type DataAktivitas = {
@@ -51,7 +50,7 @@ export function useAktivitasLaboratorium({
   db: Firestore | null;
   userId?: string;
   peran?: Peran;
-  labId: LaboratoryId | null;
+  labId: string | null;
 }): HasilHookAktivitas {
   const [data, setData] = useState<DataAktivitas>(DATA_KOSONG);
   const [status, setStatus] = useState<StatusAktivitas>('memuat');

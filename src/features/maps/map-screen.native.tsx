@@ -1,5 +1,5 @@
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   ActivityIndicator,
@@ -27,6 +27,7 @@ import { useLaboratories } from './hooks/useLaboratories';
 import { useLocation } from './hooks/useLocation';
 import { useAktivitasLaboratorium } from './hooks/useAktivitasLaboratorium';
 
+import ClusterLabsSheet from './components/ClusterLabsSheet';
 import LaboratoryMarker from './components/LaboratoryMarker';
 import MapControls from './components/MapControls';
 import LaboratoryBottomSheet from './components/LaboratoryBottomSheet';
@@ -34,11 +35,11 @@ import LaboratoryPickerSheet from './components/LaboratoryPickerSheet';
 
 import { LABORATORY_OPTIONS } from './constants/laboratory';
 
+import { clusterLaboratories } from './utils/cluster';
 import { calculateDistance } from './utils/haversine';
 
 import type {
   Laboratory,
-  LaboratoryId,
 } from './types/laboratory';
 
 // ========================================
@@ -56,7 +57,7 @@ const INITIAL_REGION: Region = {
 
 interface MapsScreenProps {
   mode?: 'view' | 'select';
-  initialLabId?: LaboratoryId;
+  initialLabId?: string;
   onSelectLocation?: (lab: Laboratory) => void;
 }
 
@@ -76,7 +77,10 @@ export default function MapsScreen({
   const hasCenteredOnUser = useRef(false);
 
   const [selectedLabId, setSelectedLabId] =
-    useState<LaboratoryId | null>(initialLabId ?? null);
+    useState<string | null>(initialLabId ?? null);
+
+  const [clusterLabs, setClusterLabs] =
+    useState<Laboratory[] | null>(null);
 
   const [pesanPilihLab, setPesanPilihLab] =
     useState<string>();
@@ -110,13 +114,20 @@ export default function MapsScreen({
     retry,
   } = useLocation();
 
+  const labClusters = useMemo(
+    () => clusterLaboratories(laboratories),
+    [laboratories],
+  );
+
   const selectedLab =
     laboratories.find((lab) => lab.id === selectedLabId) ?? null;
 
   const selectedLabLabel =
+    selectedLab?.name ??
     LABORATORY_OPTIONS.find(
       (option) => option.id === selectedLabId,
-    )?.label ?? 'laboratorium ini';
+    )?.label ??
+    'laboratorium ini';
 
   // Pesan jika lab dari sesi tidak ditemukan.
   const pesanLabAwal =
@@ -195,6 +206,7 @@ export default function MapsScreen({
       : null;
 
   const handleSelectLab = (lab: Laboratory) => {
+    setClusterLabs(null);
     setPesanPilihLab(undefined);
     setSelectedLabId(lab.id);
 
@@ -211,7 +223,35 @@ export default function MapsScreen({
     }, 50);
   };
 
-  const handleSelectLabById = (labId: LaboratoryId) => {
+  const handlePressMarker = (labs: Laboratory[]) => {
+    if (labs.length <= 1) {
+      if (labs[0]) {
+        handleSelectLab(labs[0]);
+      }
+      return;
+    }
+
+    setSelectedLabId(null);
+    setPesanPilihLab(undefined);
+    setClusterLabs(labs);
+
+    const utama = labs[0];
+    if (utama) {
+      setTimeout(() => {
+        mapRef.current?.animateToRegion(
+          {
+            latitude: utama.location.latitude,
+            longitude: utama.location.longitude,
+            latitudeDelta: 0.002,
+            longitudeDelta: 0.002,
+          },
+          600,
+        );
+      }, 50);
+    }
+  };
+
+  const handleSelectLabById = (labId: string) => {
     const lab = laboratories.find((item) => item.id === labId);
 
     const label =
@@ -283,16 +323,16 @@ export default function MapsScreen({
         mapPadding={{
           top: headerTop + 70,
           right: 16,
-          bottom: selectedLab ? 380 : 250,
+          bottom: selectedLab || clusterLabs ? 380 : 250,
           left: 16,
         }}
       >
-        {laboratories.map((lab) => (
+        {labClusters.map((cluster) => (
           <LaboratoryMarker
-            key={lab.id}
-            laboratory={lab}
-            selected={selectedLabId === lab.id}
-            onPress={handleSelectLab}
+            key={cluster.id}
+            laboratories={cluster.laboratories}
+            selectedLabId={selectedLabId}
+            onPress={handlePressMarker}
           />
         ))}
 
@@ -434,10 +474,22 @@ export default function MapsScreen({
         />
       )}
 
+      {/* CLUSTER LAB PICKER */}
+
+      {!selectedLab && clusterLabs && (
+        <ClusterLabsSheet
+          laboratories={clusterLabs}
+          selectedLabId={selectedLabId}
+          onSelectLab={handleSelectLab}
+          onClose={() => setClusterLabs(null)}
+        />
+      )}
+
       {/* LABORATORY PICKER */}
 
-      {!selectedLab && !labsLoading && !labsError && (
+      {!selectedLab && !clusterLabs && !labsLoading && !labsError && (
         <LaboratoryPickerSheet
+          laboratories={laboratories}
           selectedLabId={selectedLabId}
           pesan={pesanPilihLab ?? pesanLabAwal}
           onSelect={handleSelectLabById}

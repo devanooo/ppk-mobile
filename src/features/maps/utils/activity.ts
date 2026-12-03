@@ -117,7 +117,7 @@ function keWaktu(tanggal: string, jam: string): Date | null {
 export function pilihAktivitas(
   daftarSesi: SesiFirestore[],
   daftarKelas: KelasAktivitas[],
-  labId: LaboratoryId | null,
+  labId: string | null,
   sekarang: Date = new Date(),
 ): HasilAktivitas {
   if (!labId) {
@@ -132,8 +132,14 @@ export function pilihAktivitas(
 
   for (const sesi of daftarSesi) {
     const kelas = kelasById.get(sesi.kelasId);
+    const cocokLab = sesi.labId
+      ? sesi.labId.trim() === labId ||
+        normalisasiLaboratorium(sesi.labId) === labId
+      : kelas
+        ? normalisasiLaboratorium(kelas.lab) === labId
+        : false;
 
-    if (!kelas || normalisasiLaboratorium(sesi.labId ?? kelas.lab) !== labId) {
+    if (!kelas || !cocokLab) {
       continue;
     }
 

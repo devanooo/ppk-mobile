@@ -12,13 +12,12 @@ import {
 
 import { AppButton } from '@/components/ui';
 import { useLaboratories } from './hooks/useLaboratories';
-import { LABORATORY_OPTIONS } from './constants/laboratory';
 
-import type { Laboratory, LaboratoryId } from './types/laboratory';
+import type { Laboratory } from './types/laboratory';
 
 interface MapsScreenProps {
   mode?: 'view' | 'select';
-  initialLabId?: LaboratoryId;
+  initialLabId?: string;
   onSelectLocation?: (lab: Laboratory) => void;
 }
 
@@ -102,17 +101,13 @@ export default function MapsScreen({
           )}
 
           {laboratories.map((lab) => {
-            const label =
-              LABORATORY_OPTIONS.find((item) => item.id === lab.id)?.label ??
-              lab.name;
-
             return (
               <Pressable
                 key={lab.id}
                 onPress={() => handleSelect(lab)}
                 style={styles.card}
               >
-                <Text style={styles.labName}>{label}</Text>
+                <Text style={styles.labName}>{lab.name}</Text>
                 <Text style={styles.message}>
                   Radius presensi: {lab.radiusMeters} meter
                 </Text>

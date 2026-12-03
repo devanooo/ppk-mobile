@@ -1,7 +1,5 @@
 import type { SesiFirestore } from '@/lib/sesi';
 
-import type { LaboratoryId } from './laboratory';
-
 export type StatusAktivitas = 'memuat' | 'siap' | 'gagal';
 
 export type KelasAktivitas = {
@@ -16,7 +14,7 @@ export type AktivitasLaboratorium = {
   lab: string;
   mulai: Date;
   selesai: Date;
-  laboratorium: LaboratoryId;
+  laboratorium: string;
 };
 
 export type HasilAktivitas = {

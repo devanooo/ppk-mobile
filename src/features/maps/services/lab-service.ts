@@ -9,7 +9,6 @@ import { db } from '../../../lib/firebase';
 
 import {
   LaboratoryId,
-  LaboratoryCode,
 } from '../types/laboratory';
 
 import type {
@@ -25,15 +24,11 @@ function parseLaboratory(
   id: string,
   data: DocumentData,
 ): Laboratory | null {
-
-  const validIds = Object.values(LaboratoryId);
-  const validCodes = Object.values(LaboratoryCode);
-
-  if (!validIds.includes(id as LaboratoryId)) {
+  if (!id.trim()) {
     return null;
   }
 
-  if (!validCodes.includes(data.code as LaboratoryCode)) {
+  if (typeof data.code !== 'string' || !data.code.trim()) {
     return null;
   }
 
@@ -66,8 +61,8 @@ function parseLaboratory(
   }
 
   return {
-    id: id as LaboratoryId,
-    code: data.code as LaboratoryCode,
+    id,
+    code: data.code.trim(),
     name: data.name,
     building: data.building,
     floor: data.floor,
@@ -115,11 +110,18 @@ export function subscribeLaboratories(
       laboratories.length,
     );
 
-      const order = Object.values(LaboratoryId);
+      const order: string[] = Object.values(LaboratoryId);
 
-      laboratories.sort(
-        (a, b) => order.indexOf(a.id) - order.indexOf(b.id),
-      );
+      laboratories.sort((a, b) => {
+        const indexA = order.indexOf(a.id);
+        const indexB = order.indexOf(b.id);
+        if (indexA !== -1 && indexB !== -1) {
+          return indexA - indexB;
+        }
+        if (indexA !== -1) return -1;
+        if (indexB !== -1) return 1;
+        return a.name.localeCompare(b.name, 'id');
+      });
 
       onData(laboratories);
     },
