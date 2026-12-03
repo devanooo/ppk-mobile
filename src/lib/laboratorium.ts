@@ -23,11 +23,7 @@ import {
   tagihanConverter,
   userConverter,
 } from '@/lib/konversi';
-import {
-  alasanTagihan,
-  tanggalTagihan,
-  tanggalTagihanSingkat,
-} from '@/lib/tagihan';
+import { alasanTagihan, tanggalTagihan } from '@/lib/tagihan';
 import {
   OPSI_RENTANG_WAKTU,
   adalahHariSama,
@@ -932,6 +928,25 @@ function formatTanggalIsoLokal(tanggal: Date): string {
   return `${tahun}-${bulan}-${hari}`;
 }
 
+function bacaTimestampTagihan(nilai: unknown): Date {
+  if (
+    nilai &&
+    typeof (nilai as { toDate?: () => Date }).toDate === 'function'
+  ) {
+    return (nilai as { toDate: () => Date }).toDate();
+  }
+  return new Date(0);
+}
+
+function formatTanggalSingkat(tanggal: Date): string {
+  if (Number.isNaN(tanggal.getTime()) || tanggal.getTime() === 0) {
+    return '—';
+  }
+  const jam = String(tanggal.getHours()).padStart(2, '0');
+  const menit = String(tanggal.getMinutes()).padStart(2, '0');
+  return `${tanggal.getDate()}/${tanggal.getMonth() + 1}/${tanggal.getFullYear()} · ${jam}:${menit}`;
+}
+
 /**
  * Mendengarkan daftar tagihan denda pada mata kuliah yang dikelola Aslab
  * secara real-time, lalu memperkaya nama praktikan, kelas, dan ruang lab.
@@ -1015,7 +1030,15 @@ export function dengarkanKeuanganAslab(
                 labNamaById.get(data.laboratoriumId) ??
                 kelas?.lab ??
                 data.laboratoriumId;
-              const tanggalObj = tanggalTagihan(data);
+              const dibuatObj = tanggalTagihan(data);
+              const pelunasanObj =
+                data.status === 'dibayar'
+                  ? bacaTimestampTagihan(data.diperbaruiPada)
+                  : new Date(0);
+              const tanggalObj =
+                data.status === 'dibayar' && pelunasanObj.getTime() > 0
+                  ? pelunasanObj
+                  : dibuatObj;
 
               return {
                 id: dok.id,
@@ -1030,7 +1053,7 @@ export function dengarkanKeuanganAslab(
                 alasan: alasanTagihan(data),
                 status: data.status,
                 tanggal: formatTanggalIsoLokal(tanggalObj),
-                tanggalLabel: tanggalTagihanSingkat(data),
+                tanggalLabel: formatTanggalSingkat(tanggalObj),
                 dibuatPadaMs: tanggalObj.getTime(),
               } satisfies ItemKeuanganAslab;
             }),
